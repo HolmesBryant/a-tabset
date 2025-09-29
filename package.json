@@ -1,0 +1,24 @@
+{
+  "name": "a-tabset",
+  "version": "1.0.0",
+  "description": "A web component that displays a tabset",
+  "type": "module",
+  "main": "a-tabset.js",
+  "scripts": {
+    "dev": "browser-sync start --server --files \"src/*.*\"",
+    "test": "tests/tests.js",
+    "build": "rollup -c"
+  },
+  "author": "Holmes Bryant <https://github.com/HolmesBryant>",
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "custom-element",
+    "web-component",
+    "tabset"
+  ],
+  "devDependencies": {
+    "@rollup/plugin-terser": "^0.4.4",
+    "browser-sync": "^3.0.3",
+    "rollup": "^4.30.1"
+  }
+}

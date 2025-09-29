@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>A Tabset Web Component</title>
+	<script type="module" src="src/a-tabset.js"></script>
+	<script defer src="dist/a-tabset.min.js"></script>
+	<script src="xtra/a-databinder.js"></script>
+
+	<link rel="stylesheet" href="xtra/styles.css">
+	<link rel="stylesheet" href="dist/a-tabset.css">
+</head>
+<body>
+	<header>
+		<h1>A Tabset</h1>
+		<p><strong>A web component that displays a tabbed interface</strong></p>
+		<details>
+			<summary>README</summary>
+			<div id="instructions">
+				<p>instructions</p>
+			</div>
+		</details>
+	</header>
+
+	<section id="demo">
+		<div id="demo-settings">
+
+			<a-form>
+				<a-databinder src="#tabs-demo">
+				<fieldset>
+					<legend>Attributes</legend>
+
+					<div>
+						<label>justify</label>
+						<select
+						data-bind="{event:change, attr:value, prop:justify}">
+							<option value="stretch">stretch (default)</option>
+							<option>start</option>
+							<option>end</option>
+							<option>center</option>
+							<option>space-around</option>
+							<option>space-between</option>
+						</select>
+					</div>
+
+					<div>
+						<label>direction</label>
+						<select
+							data-bind="{event:change, attr:value, prop:direction}">
+							<option value="row">row (default)</option>
+							<option>row-reverse</option>
+							<option>column</option>
+							<option>column-reverse</option>
+						</select>
+					</div>
+
+					<div>
+						<label>selected</label>
+						<input
+							type="number"
+							min="1"
+							step="1"
+							max=""
+							data-bind="
+							{event:input, attr:value, prop:selected},
+							{event:load, attr:max, prop:numTabs}"
+							>
+						</div>
+				</fieldset>
+				</a-databinder>
+			</a-form>
+		</object>
+		</div>
+
+		<div id="demo-result">
+			<a-tabset id="tabs-demo" direction="column">
+				<strong slot="title">Tab One</strong>
+				<div slot="content">
+					<h3>Tab One</h3>
+					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+				</div>
+
+				<strong slot="title">Tab Two</strong>
+				<div slot="content">
+					<h3>Tab Two</h3>
+					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+				</div>
+
+				<strong slot="title">Tab Three</strong>
+				<div slot="content">
+					<h3>Tab Three</h3>
+					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+				</div>
+			</a-tabset>
+		</div>
+	</section>
+
+	<section id="examples">
+	</section>
+</body>
+</html>
