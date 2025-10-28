@@ -1,7 +1,9 @@
 /**
+ * A custom element that creates a tabbed interface.
  * @class ATabset
  * @extends HTMLElement
- * A custom element that creates a tabbed interface.
+ * @author Holmes Bryant <https://github.com/HolmesBryant>
+ * @license GPL-3.0
  */
 export default class ATabset extends HTMLElement {
   // Attributes
@@ -170,10 +172,14 @@ export default class ATabset extends HTMLElement {
    * Called when the element is connected to the DOM.
    */
   connectedCallback() {
+    const titleSlot = this.shadowRoot.querySelector('slot[name="title"]');
+    const contentSlot = this.shadowRoot.querySelector('slot[name="content"]');
+    const assignedTitles = titleSlot.assignedElements();
+    const assignedContent = contentSlot.assignedElements();
     this.#abortController = new AbortController();
-    this.#main = this.shadowRoot.querySelector('main')
-    this.#tabs = this.querySelectorAll('[slot="title"]');
-    this.#contents = this.querySelectorAll('[slot="content"]');
+    this.#main = this.shadowRoot.querySelector('main');
+    this.#tabs = assignedTitles.filter( el => el.parentElement === this);
+    this.#contents = assignedContent.filter( el => el.parentElement === this);
     this.setDirection(this.direction);
     this.renderTabs();
     this.selectTab(this.active);
