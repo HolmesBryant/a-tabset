@@ -79,30 +79,3 @@ When you assign an element to this slot, it appears in the content pane assigned
 
 ## Styling the Shadow DOM
 
-Since slides and controls remain in the light DOM, they can be styled using normal css techniques. However, in special cases, you may wish to add styling to elements in the shadow DOM. In that case you can use the css selectors:
-
-*   bueno-carousel::part(container) : Contains the panel holding the slides and the controls.
-*   bueno-carousel::part(panel) : The element that holds the cards.
-*   bueno-carousel::part(card) : The element that wraps each slide.
-*   bueno-carousel::part(controls) : The element that contains the carousel controls.
-
-
-The shadow root looks like this:
-
-    <div id="container" part="container">
-      <div id="panel" part="panel">
-        <div id="carda" part="card">
-          <slot name="carda"></slot>
-        </div>
-        <div id="cardb" part="card">
-          <slot name="cardb"></slot>
-        </div>
-      </div>
-      <div id="controls" part="controls">
-        <slot name="controls"></slot>
-      </div>
-    </div>
-
-
-### Important! Do not manually assign slides to the "carda" or "cardb" slots. That is done automatically.
-
