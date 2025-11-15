@@ -9,22 +9,37 @@ export default class ATabset extends HTMLElement {
   // Attributes
 
   /**
-   * The orientation of the tabset. Acceptable values are "row", "row-reverse", column", "column-reverse".
-   * @type {String}
-   */
-  _direction = "row";
-
-  /**
    * The index of the currently active tab (1-based).
    * @type {number}
    * @private
    * @default 1
    */
-  _active = 1;
+  #active = 1;
+
+  /**
+   * The orientation of the tabset. Acceptable values are "row", "row-reverse", "column", "column-reverse".
+   * @type {String}
+   * @private
+   */
+  #align = "row";
+
+  /**
+   * The justification of the tabs. Acceptable values are "start", "end", "center", "stretch", "space-around", "space-between"
+   * @type {String}
+   * @private
+   */
+  #justify = "start";
 
   // Private
 
   #abortController;
+
+  /**
+   * Caching mechanism for fetched content to prevent redundant network requests.
+   * @type {Map<string, string>}
+   * @private
+   */
+  #cache = new Map();
 
   #contents;
 
@@ -39,115 +54,135 @@ export default class ATabset extends HTMLElement {
    * @static
    * @type {string[]}
    */
-  static observedAttributes = ['direction', 'active'];
+  static observedAttributes = [
+    'active',
+    'align',
+    'justify'
+  ];
 
   /**
    * The template for the tabset's shadow DOM.
    * @static
-   * @type {string}
+   * @type {HTMLTemplateElement}
    */
-  static template = `
-    <style>
-      :host {
-        --justify: stretch;
-        --pad: .5rem;
-        --transition: .25s;
-        --height: 100%;
-        display: block;
-        min-height: var(--height);
-      }
+  static template = document.createElement('template');
 
-      main {
-        display: flex;
-        flex-direction: column;
-        height: inherit;
-        overflow: hidden;
-      }
+  static {
+    this.template.innerHTML = `
+      <style>
+        :host {
+          --bg-active: white;
+          --bg-inactive: lightgray;
+          --border-color: silver;
+          --justify: start;
+          --pad: .5rem;
+          --transition-duration: .25s;
+          --height: 100%;
+          display: flex;
+          min-height: var(--height);
+        }
 
-      main.tabset-column { flex-direction: row; }
-      main.tabset-column-reverse { flex-direction: row-reverse; }
+        @media (prefers-color-scheme: dark) {
+          :host {
+            --bg-active: hsl(0, 0%, 40%);
+            --bg-inactive: hsl(0, 0%, 20%);
+          }
+        }
 
-      main.tabset-column nav,
-      main.tabset-column-reverse nav { flex-direction: column; }
+        section {
+          display: flex;
+          flex-direction: column;
+          height: inherit;
+          overflow: hidden;
+        }
 
-      main.tabset-row-reverse nav { flex-direction: row-reverse; }
+        section.tabset-column { flex-direction: row; }
+        section.tabset-column-reverse { flex-direction: row-reverse; }
 
-      nav {
-        display: flex;
-        flex-direction: row;
-        flex-wrap: nowrap;
-        justify-content: var(--justify);
-        position: relative;
-        z-index: 1;
-      }
+        section.tabset-column #tabs,
+        section.tabset-column-reverse #tabs { flex-direction: column; }
 
-      #content {
-        box-sizing: border-box;
-        flex: 2;
-        height: inherit;
-        position: relative;
-        z-index: 0;
-      }
+        section.tabset-row-reverse #tabs { flex-direction: row-reverse; }
 
-      ::slotted(.a-tabset-tab) {
-        box-sizing: content-box;
-        cursor: pointer;
-        height: 100%;
-        position: relative;
-        text-align: center;
-        top: 1px;
-        z-index: 1;
-      }
+        .flex1 { flex: 1; }
 
-      ::slotted(.a-tabset-tab.active) {
-        top: 1px;
-      }
+        #tabs {
+          display: flex;
+          flex-direction: row;
+          flex-wrap: nowrap;
+          justify-content: var(--justify);
+          position: relative;
+          z-index: 1;
+        }
 
-      ::slotted(.a-tabset-tab.tabset-column),
-      ::slotted(.a-tabset-tab.tabset-column-reverse) {
-        flex: 0;
-        top: 0;
-        width: 100%;
-      }
+        .tabset-column #tabs { left: 1px; }
+        .tabset-column-reverse #tabs { left: -1px; }
 
-      ::slotted(.a-tabset-tab.tabset-column.active) {
-        width: 100.5%;
-      }
+        #content {
+          background: var(--bg-active);
+          border: 1px solid var(--border-color);
+          box-sizing: border-box;
+          flex: 1;
+          height: inherit;
+          position: relative;
+          z-index: 0;
+        }
 
-      ::slotted(.a-tabset-tab.tabset-column-reverse.active) {
-        left: -1px;
-      }
+        ::slotted(.tabset-flex0) { flex-basis: max-content; }
+        ::slotted(.tabset-flex1) { flex: 1; }
 
-      ::slotted(.a-tabset-content) {
-        box-sizing: border-box;
-        height: inherit;
-        left: 0;
-        opacity: 0;
-        position: absolute;
-        top: 0;
-        transition: opacity var(--transition);
-        width: 100%;
-        z-index: -1;
-      }
+        ::slotted(.tabset-tab) {
+          background: var(--bg-inactive);
+          border-style: solid;
+          border-width: 1px;
+          border-color: var(--border-color);
+          box-sizing: content-box;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: var(--pad);
+          position: relative;
+          transition: background var(--transition-duration);
+          z-index: 1;
+        }
 
-      ::slotted(.a-tabset-content.active) {
-        position: relative;
-        display: block;
-        opacity: 1;
-        z-index: 1;
-      }
-    </style>
+        ::slotted(.tabset-tab:focus-visible) {
+          outline: 2px solid blue;
+          outline-offset: -2px;
+        }
 
-    <main part="main">
-      <nav part="tabs">
-        <slot name="title"></slot>
-      </nav>
+        ::slotted(.tabset-tab.tabset-row.active) { border-bottom-width: 0; }
+        ::slotted(.tabset-tab.tabset-column),
+        ::slotted(.tabset-tab.tabset-column-reverse) { width: 100%; }
+        ::slotted(.tabset-tab.active) { background: var(--bg-active); }
+        ::slotted(.tabset-tab.tabset-row.active) { margin-bottom: -1px; }
+        ::slotted(.tabset-tab.tabset-column.active) { border-right-width: 0; }
+        ::slotted(.tabset-tab.tabset-column-reverse.active) { border-left-width: 0; }
 
-      <div id="content" part="content">
-        <slot name="content"></slot>
-      </div>
-    </main>
-  `;
+        ::slotted(.tabset-content) {
+          box-sizing: border-box;
+          display: none;
+          height: 100%;
+          padding: var(--pad);
+          width: 100%;
+        }
+
+        ::slotted(.tabset-content.active) {
+          display: block;
+        }
+      </style>
+
+      <section part="wrapper">
+        <div id="tabs" role="tablist" part="tabs">
+          <slot name="title"></slot>
+        </div>
+        <div id="content" part="content">
+          <slot name="content"></slot>
+        </div>
+      </section>
+    `;
+  }
 
   /**
    * @constructor
@@ -155,8 +190,9 @@ export default class ATabset extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
-    this.shadowRoot.innerHTML = ATabset.template;
   }
+
+  // ---- LIFECYCLE
 
   /**
    * Called when an observed attribute changes.
@@ -165,24 +201,53 @@ export default class ATabset extends HTMLElement {
    * @param {string} newval The new value of the attribute.
    */
   attributeChangedCallback(attr, oldval, newval) {
-    this[attr] = newval;
+    if (oldval === newval) return;
+    switch (attr) {
+      case 'active': {
+        const newIndex = parseInt(newval, 10);
+        // IMPROVEMENT: Gracefully handle non-numeric inputs for the 'active' attribute.
+        if (isNaN(newIndex)) {
+          console.warn(`ATabset: Invalid 'active' attribute value "${newval}". It must be a number.`, this);
+          this.#active = 1; // Default to the first tab
+        } else {
+          this.#active = newIndex;
+        }
+        this.#selectTab(this.#active);
+        break;
+      }
+      case 'align':
+        this.#align = newval;
+        this.#setAlign(newval);
+        break;
+      case 'justify':
+        this.#justify = newval;
+        this.#setJustify(newval);
+        break;
+    }
   }
 
   /**
    * Called when the element is connected to the DOM.
    */
   connectedCallback() {
+    this.shadowRoot.appendChild(ATabset.template.content.cloneNode(true));
     const titleSlot = this.shadowRoot.querySelector('slot[name="title"]');
     const contentSlot = this.shadowRoot.querySelector('slot[name="content"]');
-    const assignedTitles = titleSlot.assignedElements();
-    const assignedContent = contentSlot.assignedElements();
+    const tabsContainer = this.shadowRoot.querySelector('#tabs');
+
     this.#abortController = new AbortController();
-    this.#main = this.shadowRoot.querySelector('main');
-    this.#tabs = assignedTitles.filter( el => el.parentElement === this);
-    this.#contents = assignedContent.filter( el => el.parentElement === this);
-    this.setDirection(this.direction);
-    this.renderTabs();
-    this.selectTab(this.active);
+    this.#main = this.shadowRoot.querySelector('section');
+    this.#tabs = titleSlot.assignedElements({ flatten: true }).filter(el => el.parentElement === this);
+    this.#contents = contentSlot.assignedElements({ flatten: true }).filter(el => el.parentElement === this);
+
+    this.#setAlign(this.align);
+    this.#setJustify(this.justify);
+    this.#renderTabs();
+    this.#selectTab(this.active);
+
+    // EFFICIENCY: Use event delegation for click and keyboard events on the tab container.
+    tabsContainer.addEventListener('click', this.#handleClick.bind(this), { signal: this.#abortController.signal });
+    tabsContainer.addEventListener('keydown', this.#handleKeyDown.bind(this), { signal: this.#abortController.signal });
   }
 
   /**
@@ -193,119 +258,213 @@ export default class ATabset extends HTMLElement {
       this.#abortController.abort();
       this.#abortController = null;
     }
-
     this.#contents = null;
     this.#tabs = null;
     this.#main = null;
   }
 
+  // ---- PRIVATE
+
+  /**
+   * Fetches content from a URL, caches it, and safely inserts it into the DOM.
+   * @param {HTMLElement} elem The element to populate.
+   * @param {string} src The URL to fetch content from.
+   */
   async fetchData(elem, src) {
-    fetch(src).
-    then( response => response.text())
-    .then( text => {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(text, "text/html");
-      elem.innerHTML = doc.body.innerHTML;
-    })
-    .catch (error => {
-      console.error(error);
-    });
+    if (this.#cache.has(src)) {
+      this.#setHTML(elem, this.#cache.get(src));
+      return;
+    }
+
+    try {
+      const response = await fetch(src, { signal: this.#abortController?.signal });
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+      const text = await response.text();
+      this.#cache.set(src, text);
+      this.#setHTML(elem, text);
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      console.error(`Error fetching content for tab: ${error}`, this);
+      elem.innerHTML = `<p style="color: red; text-align: center; padding: 1rem;">Failed to load content.</p>`;
+    }
   }
 
-  handleClick(event) {
-    const idx = Array.from(this.#tabs).indexOf(event.target) + 1;
+  /**
+   * Sets the HTML content of an element, sanitizing it to prevent XSS.
+   * @param {HTMLElement} elem The element to update.
+   * @param {string} htmlString The HTML string to sanitize and insert.
+   */
+  #setHTML(elem, htmlString) {
+    if (window.Sanitizer) {
+      const sanitizer = new window.Sanitizer();
+      elem.setHTML(htmlString, { sanitizer });
+    } else {
+      console.warn('Sanitizer API not supported. Rendering content as plain text.');
+      elem.textContent = htmlString;
+    }
+  }
+
+  /**
+   * Handles click events on the tab container.
+   * @param {MouseEvent} event
+   */
+  #handleClick(event) {
+    const clickedTab = event.target.closest('[role="tab"]');
+    if (!clickedTab || !this.#tabs.includes(clickedTab)) return;
+
+    const idx = this.#tabs.indexOf(clickedTab) + 1;
     this.active = idx;
   }
 
   /**
-   * Sets the orientation of the tabset
+   * Handles keyboard navigation for the tabs.
+   * @param {KeyboardEvent} event
    */
-  setDirection(value) {
-    const allowed = ['tabset-row', 'tabset-column', 'tabset-row-reverse', 'tabset-column-reverse'];
+  #handleKeyDown(event) {
+    const activeIndex = this.active - 1;
+    let newIndex = activeIndex;
+
+    const isVertical = this.align === 'column' || this.align === 'column-reverse';
+    const isHorizontal = !isVertical;
+
+    if (event.key === 'ArrowRight' && isHorizontal) {
+      newIndex = (activeIndex + 1) % this.#tabs.length;
+    } else if (event.key === 'ArrowLeft' && isHorizontal) {
+      newIndex = (activeIndex - 1 + this.#tabs.length) % this.#tabs.length;
+    } else if (event.key === 'ArrowDown' && isVertical) {
+      newIndex = (activeIndex + 1) % this.#tabs.length;
+    } else if (event.key === 'ArrowUp' && isVertical) {
+      newIndex = (activeIndex - 1 + this.#tabs.length) % this.#tabs.length;
+    } else if (event.key === 'Home') {
+      newIndex = 0;
+    } else if (event.key === 'End') {
+      newIndex = this.#tabs.length - 1;
+    } else {
+      return; // Exit if it's not a navigation key
+    }
+
+    event.preventDefault();
+    this.#tabs[newIndex].focus();
+    this.active = newIndex + 1;
+  }
+
+  /**
+   * Sets the orientation of the tabset.
+   * @param {string} value
+   */
+  #setAlign(value) {
     if (!this.#main) return;
-    this.#main.className = `tabset-${value}`;
+    const trimmedValue = value?.trim() || 'row';
+    const allowed = ['row', 'column', 'row-reverse', 'column-reverse'];
+    if (!allowed.includes(trimmedValue)) return;
+
+    this.#main.className = `tabset-${trimmedValue}`;
     for (const tab of this.#tabs) {
-      tab.classList.remove(...allowed);
-      tab.classList.add(`tabset-${value}`);
+      tab.classList.remove(...allowed.map(v => `tabset-${v}`));
+      tab.classList.add(`tabset-${trimmedValue}`);
     }
   }
 
   /**
-   * Renders the tabs and their corresponding content.
+   * Sets the justification of the tabs.
+   * @param {string} value
    */
-  renderTabs() {
-    if (!this.#tabs) return;
-    for (const tab of this.#tabs) {
-      tab.classList.add('a-tabset-tab');
-      tab.addEventListener('click', event => {
-        this.handleClick(event);
-      }, { signal: this.#abortController.signal });
+  #setJustify(value) {
+    if (!this.#main) return;
+    const trimmedValue = value?.trim() || 'start';
+    const allowed = ['stretch', 'start', 'end', 'center', 'space-around', 'space-between'];
+    if (!allowed.includes(trimmedValue)) {
+      console.error(`Error: justify attribute accepts one of ${allowed}. Value given was: ${trimmedValue}`, this);
+      return;
     }
 
-    for (const content of this.#contents) {
-      content.classList.add('a-tabset-content');
+    const isStretch = trimmedValue === 'stretch';
+    if (!isStretch) {
+      this.style.setProperty('--justify', trimmedValue);
+    } else {
+      this.style.removeProperty('--justify');
     }
+
+    for (const tab of this.#tabs) {
+      tab.classList.toggle('tabset-flex1', isStretch);
+      tab.classList.toggle('tabset-flex0', !isStretch);
+    }
+  }
+
+  /**
+   * Renders the tabs.
+   */
+  #renderTabs() {
+    if (!this.#tabs) return;
+    this.#tabs.forEach((tab, index) => {
+      const content = this.#contents[index];
+      const tabId = `tab-${index + 1}`;
+      const panelId = `panel-${index + 1}`;
+
+      tab.id = tabId;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', panelId);
+      tab.classList.add('tabset-tab');
+
+      if (content) {
+        content.id = panelId;
+        content.setAttribute('role', 'tabpanel');
+        content.setAttribute('aria-labelledby', tabId);
+        content.classList.add('tabset-content');
+      }
+    });
   }
 
   /**
    * Selects a tab by its index.
    * @param {number} index The index of the tab to select (1-based).
    */
-  selectTab(index) {
-    if (!this.#tabs) return;
-    const realIndex = index - 1;
-    if (index > this.#tabs.length || index < 1) return;
+  #selectTab(index) {
+    if (!this.#tabs || this.#tabs.length === 0) return;
 
-    for (let i = 0; i < this.#tabs.length; i++) {
-      // if content element has a data-src attribute, fetch the data
-      const datasrc = this.#contents[i].dataset.src;
-      this.#contents[i].classList.toggle('active', i === realIndex);
-      this.#tabs[i].classList.toggle('active', i === realIndex);
-      if (i === realIndex) {
-        this.#tabs[i].classList.add('active');
-        if (datasrc) this.fetchData(this.#contents[i], datasrc);
-      } else {
-        this.#tabs[i].classList.remove('active');
-        if (datasrc) {
-          const children = this.#contents[i].children;
-          for (const child of children) child.remove();
-        }
-      }
+    let validIndex = index;
+    if (index < 1 || index > this.#tabs.length) {
+      console.warn(`ATabset: 'active' index ${index} is out of bounds. Defaulting to 1.`, this);
+      validIndex = 1;
     }
 
-    if (index !== this.active) this.active = index;
+    const realIndex = validIndex - 1;
+
+    this.#tabs.forEach((tab, i) => {
+      const content = this.#contents[i];
+      const isActive = (i === realIndex);
+
+      tab.classList.toggle('active', isActive);
+      tab.setAttribute('aria-selected', isActive);
+      tab.setAttribute('tabindex', isActive ? '0' : '-1');
+
+      if (content) {
+        content.classList.toggle('active', isActive);
+      }
+
+      if (isActive) {
+        const datasrc = content?.dataset.src;
+        if (datasrc) {
+          this.fetchData(content, datasrc);
+        }
+      }
+    });
+
+    if (validIndex !== this.active) this.active = validIndex;
   }
 
-  /**
-   * Gets the current direction value.
-   * @returns {string} The current direction value.
-   */
-  get direction() { return this._direction; }
+  // ------ GETTERS / SETTERS
 
-  /**
-   * Sets the direction value and calls setDirection().
-   * @param {string} value The new direction value.
-   */
-  set direction(value) {
-    this._direction = value;
-    this.setDirection(value);
-  }
+  get active() { return this.#active; }
+  set active(value) { this.setAttribute('active', value); }
 
-  /**
-   * Gets the index of the currently active tab (1-based).
-   * @returns {number} The index of the currently active tab.
-   */
-  get active() { return this._active; }
+  get align() { return this.#align; }
+  set align(value) { this.setAttribute('align', value); }
 
-  /**
-   * Sets the index of the active tab (1-based).
-   * @param {number} value The new active tab index.
-   */
-  set active(value) {
-    value = +value;
-    this._active = value;
-    this.selectTab(value);
-  }
+  get justify() { return this.#justify; }
+  set justify(value) { this.setAttribute('justify', value); }
 }
 
 if (!customElements.get('a-tabset')) {

@@ -1,243 +1,494 @@
-body {
-    --accent-color: lightskyblue;
-	--bg1-color: rgb(250,250,250);
-    --bg2-color: rgb(245,245,245);
-    --bg3-color: white;
-    --border-color: silver;
-    --fail-color: hsl(6, 93%, 80%);
-    --pass-color: hsl(112, 70%, 75%);
-    --text-color: rgb(40,40,40);
-    --min: 2.5rem;
-    --pad: .5rem;
-    --gap: 1rem;
-
-    background: var(--bg1-color);
-    color: var(--text-color);
-	font-family: sans-serif;
-	font-size: 16px;
-    height: 100%;
-    letter-spacing: .1rem;
-    line-height: 1.5rem;
-}
-
-body * {
-	box-sizing: border-box;
+:root {
+	--bg1-color: hsl(45, 40%, 98.039%);
+	--bg2-color: hsl(40, 23.077%, 94.902%);
+	--bg3-color: hsl(40, 17.647%, 90%);
+	--bg4-color: hsl(38.182, 15.068%, 85.686%);
+	--accent-color: hsl(26.25, 12.698%, 75.294%);
+	--accent-text: lightseagreen;
+	--border-color: hsl(40, 17.647%, 83.333%);
+	--border-radius: .5rem;
+	--text-color: hsl(36, 8.8757%, 33.137%);
+	--min: 35px;
+	--pad: .5rem;
+	--gap:  .25rem;
 }
 
 @media (prefers-color-scheme: dark) {
-	body {
-		--accent-color: dodgerblue;
-        --bg1-color: rgb(35,35,35);
-        --bg2-color: rgb(40,40,40);
-        --bg3-color: rgb(60,60,60);
-        --border-color: dimgray;
-		--text-color: rgb(240,240,240);
+	:root {
+    --bg1-color: rgb(20, 20, 20);
+		--bg2-color: rgb(40,40,40);
+		--bg3-color: rgb(60, 60, 60);
+		--bg4-color:  gainsboro;
+		--border-color: dimgray;
+		--text-color: snow;
+		--accent-color: hsl(26.25, 12.698%, 60%);
+		--accent-text: teal;
 	}
 }
 
-@layer doc {
+@media (max-width: 376px) {
+	:root {
+		--pad: 2px;
+		--gap: 2px;
+	}
+
+	button
+	{ padding: 1px; }
+
+	.flex > * {
+		min-width: 200px;
+	}
+}
+
+body {
+  background: var(--bg1-color);
+  color: var(--text-color);
+	font-family: sans-serif;
+	font-size: 16px;
+  height: 100%;
+  letter-spacing: .1rem;
+  line-height: 1.5rem;
+  margin: auto;
+	max-width: 1024px;
+	padding: var(--pad);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) var(--bg3-color);
+}
 
 /**** Backgrounds ****/
 
-    figure,
-    summary
-    { background-color: var(--bg2-color); }
+	aside,
+	details,
+	section,
+  summary,
+  .bg2,
+	.card > div
+  { background: var(--bg2-color) }
 
-    details[open] summary
-    { background-color: var(--bg3-color); }
+	button,
+	.button,
+	.card
+	{ background: var(--bg3-color) }
 
-    summary:hover,
-    summary:active
-    { background-color: var(--accent-color); }
+	input,
+	select,
+	textarea
+	{ background: var(--bg4-color); }
+
+	hr,
+	button.primary,
+	.button.primary
+	{ background: var(--accent-color); }
+
+  button:hover,
+  summary:hover,
+  details[open] > summary,
+  option:checked
+  { background: var(--accent-color) }
+
+  button:active {
+  	background: initial;
+  }
 
 /**** Borders ****/
+	button,
+	details,
+	input,
+	select,
+	option,
+	textarea,
+	.card
+	{ border: 1px solid var(--border-color); }
 
-    hr
-    { border: 2px solid var(--border-color); }
+	output
+	{ border: 1px dashed var(--border-color); }
 
-    details,
-    figure,
-    summary
-    { border: 1px solid var(--border-color); }
+  article,
+  button,
+  details,
+  input,
+  section,
+  select,
+  summary,
+  textarea,
+  .card
+  { border-radius: var(--border-radius) }
 
+  pre,
+  code
+  { border-radius: 5px; }
 
-    hr,
-    details,
-    figure,
-    section,
-    summary
-    { border-radius: .5rem; }
+  .nofrills {
+  	border: none;
+  	border-radius: 0;
+  }
+
+  [contenteditable]:hover
+  { border-color: var(--accent-color); }
 
 /**** Text ****/
-	a
-	{ color: var(--accent-color); }
+	a,
+	pre,
+	code
+	{ color: var(--accent-text) }
 
-    summary
-    { font-weight:bold; }
+	button
+	{ color: var(--text-color) }
 
-/**** Cursor ****/
+	button.primary,
+	input,
+	select,
+	textarea
+	{ color: var(--accent-text); }
 
-    summary
-    { cursor: pointer; }
+	input,
+	select,
+	option,
+	textarea
+	{ font-size: 1rem; }
 
-/**** Shadows ****/
-
-	summary:hover
-	{ box-shadow: 2px 2px 5px rgba(0,0,0,0.5); }
-
-	summary:active
-	{ box-shadow: inset 2px 2px 5px rgba(0,0,0,0.5); }
-
-/**** Structure ****/
-	details > *
-	{ padding: 1rem; }
-
-	details.maxcontent
-	{ flex: 0 0 max-content; }
-
-	details[open] {
-		height: 80vh;
-		overflow-x: hidden;
-		overflow-y: auto;
-	}
-
-	figure
-	{
-		display: flex;
-		flex: 1 1 200px;
-		flex-direction: column;
-		gap: var(--gap);
-		margin: 0;
-		align-items: center;
-		padding: var(--pad);
-	}
-
-	figure > *:not(header)
-	{ flex: 1; }
-
-	figure.wide
-	{ flex: 0 1 600px; }
-
-	figcaption
-	{ margin-top: 1rem; }
-
-	h1 {
-		display: inline-block;
-		margin: 0;
-		vertical-align: middle;
-	}
-
-	header {
-		display: block;
-		flex-grow: 0;
-		flex-shrink: 0;
-	}
-
-	body > header
-	{ margin: 2rem; }
-
-	li { margin-bottom: 1rem; }
-
-	section {
-		display: flex;
-		flex-direction: column;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		overflow-y: auto;
-		padding: var(--pad);
-  		min-inline-size: var(--min-panel);
-	}
-
-	section > *
-	{ flex: 1; }
-
-	section + section
-	{ margin: 1rem 0; }
-
-	section > header
-	{ margin: 0; }
+	a,
+	button,
+	label,
+	select,
+	option
+	{ font-weight: bold; }
 
 	summary {
+		font-size: large;
+		font-weight: bold;
+	}
+
+	pre,
+	code
+	{ font-family: "Courier New", ui-monospace; }
+
+
+	.nofrills {
+		font-size: 1rem;
+	}
+
+	a:hover,
+	a:focus
+	{ text-decoration: none; }
+
+	a:active
+	{ text-shadow: -2px -2px 2px dimgray; }
+
+/**** Cursor ****/
+	button,
+	input[type="submit"],
+	input[type="button"],
+	input[type="color"],
+	input[type="radio"],
+	input[type="checkbox"],
+	option,
+	select,
+	summary
+	{ cursor: pointer; }
+
+/**** Shadows ****/
+	aside
+	{ box-shadow: 0 2px 5px black; }
+
+/**** Caret ****/
+	[contenteditable]
+	{ caret-color: var(--accent-color); }
+
+/**** Structure ****/
+	body *
+	{ box-sizing: border-box; }
+
+	button
+	{ padding: .5rem; }
+
+	code
+	{ padding: 0.2rem 0.4rem; }
+
+	details#readme
+	{ overflow: auto; }
+
+	details#readme[open] {
+		height: 100%;
+		max-height: 80vh;
+	}
+
+	details#readme[open] summary {
 		position: sticky;
 		top: 0;
-		z-index: 1;
 	}
 
-	ul, ol {
-		margin: 1rem;
+	div
+	{ align-items: center; }
+
+	h2
+	{ margin-left: 1rem; }
+
+	header
+	{
+		min-height: 75px;
+		margin-bottom: 1rem;
+	}
+
+	hr
+	{ height: 1px; }
+
+	button,
+	input,
+	select
+	{ min-height: var(--min); }
+
+	button,
+	input[type="radio"],
+	input[type="checkbox"],
+	input[type="color"] {
+		min-width: var(--min);
+		margin: 0;
+	}
+
+	input:not([type="color"]),
+	textarea
+	{ padding: var(--pad); }
+
+	label
+	{ display: inline-block; }
+
+	li
+	{ margin-bottom: 1rem; }
+
+	option
+	{ padding: var(--pad); }
+
+	output
+	{
+		display: inline-block;
+		font-family: "Courier New" ui-monospace;
+		min-width: var(--min);
+		min-height: 1ch;
+		white-space: pre-wrap;
+	}
+
+	pre {
+		padding: var(--pad);
+		min-height: var(--min);
+	  overflow-x: auto;
+	}
+
+	section {
+		margin: 0 auto var(--pad) auto;
+		padding: var(--pad);
+	}
+
+	select::-webkit-scrollbar
+	{ display: none; }
+
+	select {
+		min-width: 100px;
+	}
+
+	select[multiple] {
+		padding: 0;
+	}
+
+	summary {
+		padding: var(--pad);
+	}
+
+	textarea
+	{ min-height: var(--min); }
+
+	ul, ol
+	{ margin: 0; }
+
+	.card {
+		min-height: 85px;
+		overflow: auto;
+		padding:  var(--pad);
+	}
+
+	.card > div {
+    padding: var(--pad);
+  }
+
+	.nofrills {
+		padding: 5px;
+		min-height: unset;
+	}
+
+	.sticky {
+		position: sticky;
+		top: 0;
+	}
+
+	#instructions {
 		padding: 1rem;
+		white-space:pre-wrap;
 	}
 
-	.center > *,
-	.start > *,
-	.end > *,
-	.space-around > *,
-	.space-between > *
-	{ flex: 0 1 max-content; }
+/**** FLEX ****/
 
-	.center {
-		justify-content: center;
+	.flex {
 		align-items: center;
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--gap);
+		row-gap: 1rem;
 	}
 
-	section.row.center {
-		align-items: normal;
-	}
+	.flex1
+	{ flex: 1; }
 
-	.end {
-		align-content: flex-end;
-		justify-content: flex-end;
-	}
+	.flex2
+	{ flex: 2; }
 
-	.reverse.end {
-		align-content: flex-start;
-		justify-content: flex-start;
-	}
+	.flex100
+	{ flex-basis: 100%; }
 
-	.nowrap
-	{ flex-wrap: nowrap}
+	.flex50
+	{ flex-basis: 49.7%; }
 
-	.reverse
-	{ flex-direction: column-reverse; }
+	.flex30
+	{ flex-basis: 29.7%; }
+
+	.flex25
+	{ flex-basis: 24.7%; }
+
+	.flex20
+	{ flex-basis: 19.7%; }
+
+	.flex16
+	{ flex-basis: 15.7%; }
+
+	.flex240
+	{ flex-basis: 240px; }
+
+	.flex360
+	{ flex-basis: 360px; }
+
+	.flex480
+	{ flex-basis: 480px; }
+
+	.flex520
+	{ flex-basis: 520px; }
+
+	.flex640
+	{ flex-basis: 640px; }
+
+	.flex800
+	{ flex-basis: 800px; }
+
+	.column
+	{ flex-direction: column; }
 
 	.row
 	{ flex-direction: row; }
 
-	.row.reverse
+	.row-reverse
 	{ flex-direction: row-reverse; }
 
-	.space-around {
-		justify-content: space-around;
-		align-content: space-around;
-	}
+	.center
+	{ justify-content: center; }
 
-	.space-between {
-		justify-content: space-between;
+	.vcenter,
+	.middle
+	.column.center
+	{ align-items: center; }
 
-	}
+	.end
+	{ justify-content: flex-end; }
 
-	.row.space-between {
-		align-content: space-between;
-	}
+	.vend,
+	.bottom,
+	.column.end
+	{ align-items: flex-end; }
 
-	.reverse.start {
-		align-content: flex-end;
-		justify-content: flex-end;
-	}
+	.start
+	{ justify-content: start; }
 
-	.flex0 {
-		flex: 0;
-	}
+	.top,
+	.vstart,
+	.column.start
+	{ align-items: flex-start; }
 
-	.flex1 {
+	.column.vstart,
+	.column.top
+	{ justify-content: flex-start; }
+
+	.stretch
+	{ align-items: stretch; }
+
+	.stretch > * {
 		flex: 1;
 	}
 
-	.flex2 {
-		flex: 2;
+	.space-between
+	{ justify-content: space-between; }
+
+	.space-around
+	{ justify-content: space-around; }
+
+	.gap0
+	{ gap: 0; }
+
+	.gap2
+	{ gap: calc(var(--gap) * 2); }
+
+	.gap3
+	{ gap: calc(var(--gap) * 3); }
+
+	.gap4
+	{ gap: calc(var(--gap) * 4); }
+
+	.nowrap {
+		flex-wrap: nowrap;
 	}
 
-	#instructions {
-		white-space: pre-wrap;
+	.wrap {
+		flex-wrap: wrap;
 	}
-} /*#layer*/
+
+/**** GRID ****/
+
+	.grid {
+		display: grid;
+		gap: var(--pad);
+	}
+
+	.col12
+	{ grid-template-columns: 1fr 2fr; }
+
+	.col2
+	{ grid-template-columns: 1fr 1fr; }
+
+	.col3
+	{ grid-template-columns: 1fr 1fr 1fr; }
+
+	.align-center
+	{ align-items: center; }
+
+	.align-end
+	{ align-items: end; }
+
+	.align-start
+	{ align-items: start; }
+
+	.align-stretch
+	{ align-items: stretch; }
+
+	.justify-center
+	{ justify-items: center; }
+
+	.justify-end
+	{ justify-items: end; }
+
+	.justify-start
+	{ justify-items: start; }
+
+	.justify-stretch
+	{ justify-items: stretch; }
+
+	.nowrap
+	{ flex-wrap: nowrap; }

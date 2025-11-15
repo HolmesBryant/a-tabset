@@ -5,16 +5,17 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>A Tabset Web Component</title>
 	<script type="module" src="src/a-tabset.js"></script>
-	<script defer src="dist/a-tabset.min.js"></script>
-	<script src="xtra/a-databinder.js"></script>
+
+	<script type="module" src="xtra/a-bind.min.js"></script>
 
 	<link rel="stylesheet" href="xtra/styles.css">
-	<link rel="stylesheet" href="dist/a-tabset.css">
+	<!-- <link rel="stylesheet" href="dist/a-tabset.css"> -->
 </head>
 <body>
 	<header>
 		<h1>A Tabset</h1>
 		<p><strong>A web component that displays a tabbed interface</strong></p>
+		<p><a href="tests/index.html" target="_blank">Unit Tests</a></p>
 		<details>
 			<summary>README</summary>
 			<div id="instructions">
@@ -24,57 +25,72 @@
 	</header>
 
 	<section id="demo">
-		<div id="demo-settings">
+		<h2>Demo</h2>
 
-			<a-form>
-				<a-databinder src="#tabs-demo">
-				<fieldset>
-					<legend>Attributes</legend>
+		<form class="flex start" onsubmit="return false">
+			<fieldset>
+				<legend>Attributes</legend>
 
-					<div>
-						<label>justify</label>
+				<div class="flex space-between">
+				<label for="demo-active">active</label>
+
+					<a-bind
+						model="a-tabset"
+						property="active">
+						<input
+							id="demo-active"
+							type="number"
+							step="1"
+							min="1"
+							max="3">
+					</a-bind>
+				</div>
+
+				<div class="flex space-between">
+				<label for="demo-align">align</label>
+
+					<a-bind
+						model="a-tabset"
+						property="align">
 						<select
-						data-bind="{event:change, attr:value, prop:justify}">
-							<option value="stretch">stretch (default)</option>
-							<option>start</option>
+							id="demo-align">
+							<option value="row">
+								row (default)
+							</option>
+							<option>row-reverse</option>
+							<option>column</option>
+							<option>column-reverse</option>
+						</select>
+					</a-bind>
+				</div>
+
+				<div class="flex space-between">
+				<label for="demo-justify">justify</label>
+
+					<a-bind
+						model="a-tabset"
+						property="justify">
+						<select
+							id="demo-justify"
+							class="flex1">
+							<option>stretch</option>
+							<option value="start">start (default)</option>
 							<option>end</option>
 							<option>center</option>
 							<option>space-around</option>
 							<option>space-between</option>
 						</select>
-					</div>
+					</a-bind>
+				</div>
+			</fieldset>
+		</form>
 
-					<div>
-						<label>direction</label>
-						<select
-							data-bind="{event:change, attr:value, prop:direction}">
-							<option value="row">row (default)</option>
-							<option>row-reverse</option>
-							<option>column</option>
-							<option>column-reverse</option>
-						</select>
-					</div>
-
-					<div>
-						<label>selected</label>
-						<input
-							type="number"
-							min="1"
-							step="1"
-							max=""
-							data-bind="
-							{event:input, attr:value, prop:selected},
-							{event:load, attr:max, prop:numTabs}"
-							>
-						</div>
-				</fieldset>
-				</a-databinder>
-			</a-form>
-		</object>
-		</div>
+		<p></p>
 
 		<div id="demo-result">
-			<a-tabset id="tabs-demo" direction="column">
+			<a-tabset
+				align="column"
+				id="tabs-demo">
 				<strong slot="title">Tab One</strong>
 				<div slot="content">
 					<h3>Tab One</h3>
