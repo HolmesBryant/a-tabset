@@ -6,7 +6,7 @@
  * @license GPL-3.0
  */
 export default class ATabset extends HTMLElement {
-  // Attributes
+  // ---- Attributes
 
   /**
    * The index of the currently active tab (1-based).
@@ -28,9 +28,9 @@ export default class ATabset extends HTMLElement {
    * @type {String}
    * @private
    */
-  #justify = "start";
+  #justify = "stretch";
 
-  // Private
+  // ---- Private
 
   #abortController;
 
@@ -47,7 +47,11 @@ export default class ATabset extends HTMLElement {
 
   #tabs;
 
-  // Public
+  static #domPurifyPromise;
+
+  // ---- Public
+
+  static domPurifyUrl = "https://cdn.jsdelivr.net/npm/dompurify@3.1.5/dist/purify.es.mjs";
 
   /**
    * The observed attributes for this element.
@@ -245,8 +249,8 @@ export default class ATabset extends HTMLElement {
     this.#renderTabs();
     this.#selectTab(this.active);
 
-    // EFFICIENCY: Use event delegation for click and keyboard events on the tab container.
     tabsContainer.addEventListener('click', this.#handleClick.bind(this), { signal: this.#abortController.signal });
+    tabsContainer.addEventListener('focus', this.#handleFocus.bind(this), { signal: this.#abortController.signal, bubbles: true });
     tabsContainer.addEventListener('keydown', this.#handleKeyDown.bind(this), { signal: this.#abortController.signal });
   }
 
@@ -271,6 +275,7 @@ export default class ATabset extends HTMLElement {
    * @param {string} src The URL to fetch content from.
    */
   async fetchData(elem, src) {
+    let content;
     if (this.#cache.has(src)) {
       this.#setHTML(elem, this.#cache.get(src));
       return;
@@ -279,15 +284,18 @@ export default class ATabset extends HTMLElement {
     try {
       const response = await fetch(src, { signal: this.#abortController?.signal });
       if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
+        content = `Fetch Error! Status: ${response.status}`;
+        console.error(content);
+        return elem.innerHTML = `<p>${content}</p>`;
       }
-      const text = await response.text();
-      this.#cache.set(src, text);
-      this.#setHTML(elem, text);
+      content = await response.text();
+      this.#cache.set(src, content);
+      this.#setHTML(elem, content);
     } catch (error) {
       if (error.name === 'AbortError') return;
-      console.error(`Error fetching content for tab: ${error}`, this);
-      elem.innerHTML = `<p style="color: red; text-align: center; padding: 1rem;">Failed to load content.</p>`;
+      content = `Error fetching content for tab: ${error}`;
+      console.error(error, this);
+      elem.innerHTML = `<p>${content}</p>`;
     }
   }
 
@@ -296,13 +304,14 @@ export default class ATabset extends HTMLElement {
    * @param {HTMLElement} elem The element to update.
    * @param {string} htmlString The HTML string to sanitize and insert.
    */
-  #setHTML(elem, htmlString) {
+  async #setHTML(elem, htmlString) {
+    let sanitizer;
     if (window.Sanitizer) {
-      const sanitizer = new window.Sanitizer();
+      sanitizer = new window.Sanitizer();
       elem.setHTML(htmlString, { sanitizer });
     } else {
-      console.warn('Sanitizer API not supported. Rendering content as plain text.');
-      elem.textContent = htmlString;
+      sanitizer = await ATabset.#loadDOMPurify();
+      elem.innerHTML = sanitizer.sanitize(htmlString);
     }
   }
 
@@ -316,6 +325,10 @@ export default class ATabset extends HTMLElement {
 
     const idx = this.#tabs.indexOf(clickedTab) + 1;
     this.active = idx;
+  }
+
+  #handleFocus(event) {
+    console.log(event);
   }
 
   /**
@@ -348,6 +361,14 @@ export default class ATabset extends HTMLElement {
     event.preventDefault();
     this.#tabs[newIndex].focus();
     this.active = newIndex + 1;
+  }
+
+  static async #loadDOMPurify() {
+    if (!this.#domPurifyPromise) {
+      this.#domPurifyPromise = import(this.domPurifyUrl).then(module => module.default);
+    }
+
+    return this.#domPurifyPromise;
   }
 
   /**

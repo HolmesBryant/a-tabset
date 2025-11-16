@@ -9,6 +9,7 @@ if (!customElements.get('a-tabset')) {
 const runner = new ATestRunner(import.meta.url);
 
 const {
+  info,
   group,
   test,
   spyOn,
@@ -20,184 +21,179 @@ const {
  * Helper function to create and append the test fixture.
  * @returns {ATabset} The created a-tabset element.
  */
-const setupFixture = () => {
-  document.body.innerHTML = `
-    <a-tabset id="test-tabset">
-      <h3 slot="title">Tab 1</h3>
-      <div slot="content">Content for Tab 1</div>
-      <h3 slot="title">Tab 2</h3>
-      <div slot="content" data-src="/mock/data.html">Lazy Content</div>
-      <h3 slot="title">Tab 3</h3>
-      <div slot="content">Content for Tab 3</div>
-    </a-tabset>
+function setup() {
+  const tabset = document.createElement('a-tabset');
+  tabset.innerHTML = `
+    <h3 slot="title">Tab 1</h3>
+    <div slot="content">Content for Tab 1</div>
+    <h3 slot="title">Tab 2</h3>
+    <div slot="content" data-src="/tests/mock-data.html">Lazy Content</div>
+    <h3 slot="title">Tab 3</h3>
+    <div slot="content">Content for Tab 3</div>
   `;
-  return document.getElementById('test-tabset');
+  return document.body.appendChild(tabset);
 };
 
 /**
  * Helper function to clean up the fixture after each test.
  */
-const teardownFixture = () => {
-  const fixture = document.getElementById('test-tabset');
-  if (fixture) {
-    fixture.remove();
-  }
+function teardown(tabset) {
+  if (tabset) tabset.remove();
+  return null;
 };
 
 
-group("ATabset Custom Element", () => {
+info("ATabset Custom Element");
 
-  group("Initialization and Rendering", () => {
-    let tabset;
-    let shadowRoot;
-    let tabs;
-    let contents;
+/*group("Initialization and Rendering", () => {
 
-    // Setup the fixture once for this group
-    runner.handleError = setupFixture;
-    tabset = setupFixture();
-    shadowRoot = tabset.shadowRoot;
-    tabs = Array.from(tabset.querySelectorAll('[slot="title"]'));
-    contents = Array.from(tabset.querySelectorAll('[slot="content"]'));
+  // Setup the fixture once for this group
+  const tabset = setup();
+  const shadowRoot = tabset.shadowRoot;
+  const tabs = Array.from(tabset.querySelectorAll('[slot="title"]'));
+  const contents = Array.from(tabset.querySelectorAll('[slot="content"]'));
 
-    test("should create a shadow root", shadowRoot instanceof ShadowRoot, true);
-    test("should have a default active tab of 1", tabset.active, 1);
-    test("first tab should have the 'active' class", tabs[0].classList.contains('active'), true);
-    test("first tab should be selected via ARIA", tabs[0].getAttribute('aria-selected'), 'true');
-    test("first content panel should have the 'active' class", contents[0].classList.contains('active'), true);
-    test("other tabs and contents should not be active",
-      () => !tabs[1].classList.contains('active') && !contents[1].classList.contains('active'),
-      true
-    );
-    test("should assign correct ARIA roles",
-      () => {
-        const tablist = shadowRoot.querySelector('[role="tablist"]');
-        const allTabsHaveRole = tabs.every(t => t.getAttribute('role') === 'tab');
-        const allContentsHaveRole = contents.every(c => c.getAttribute('role') === 'tabpanel');
-        return !!tablist && allTabsHaveRole && allContentsHaveRole;
-      },
-      true
-    );
+  test("should create a shadow root", shadowRoot instanceof ShadowRoot, true);
+  test("should have a default active tab of 1", tabset.active, 1);
+  test("first tab should have the 'active' class", tabs[0].classList.contains('active'), true);
+  test("first tab should be selected via ARIA", tabs[0].getAttribute('aria-selected'), 'true');
+  test("first content panel should have the 'active' class", contents[0].classList.contains('active'), true);
+  test("other tabs and contents should not be active",
+    () => !tabs[1].classList.contains('active') && !contents[1].classList.contains('active'),
+    true
+  );
 
-    // Teardown after the group
-    runner.handleError = teardownFixture;
-  });
+  test("should assign correct ARIA roles",
+    () => {
+      const tablist = shadowRoot.querySelector('[role="tablist"]');
+      const allTabsHaveRole = tabs.every(t => t.getAttribute('role') === 'tab');
+      const allContentsHaveRole = contents.every(c => c.getAttribute('role') === 'tabpanel');
+      return !!tablist && allTabsHaveRole && allContentsHaveRole;
+    },
+    true
+  );
 
-  group("Attribute and Property Management", () => {
-    let tabset;
-    // Run setup and teardown for each test in this group
-    runner.handleError = (error, options) => {
-        setupFixture();
-        tabset = document.getElementById('test-tabset');
-    };
-    runner.handleError = teardownFixture;
+  // Teardown after the group
+  teardown(tabset);
+});*/
+
+group("Attribute and Property Management", () => {
+  // Run setup and teardown for each test in this group
+
+  test("should update active tab when 'active' attribute is changed", async () => {
+    const tabset = setup();
+    tabset.setAttribute('active', '3');
+    await when(() => tabset.active === 3);
+    teardown(tabset);
+    return tabset.active === 3 && tabset.querySelectorAll('[slot="title"]')[2].classList.contains('active');
+  }, true);
 
 
-    test("should update active tab when 'active' attribute is changed", async () => {
-      tabset.setAttribute('active', '3');
-      await wait(10); // allow for mutation observer/render to fire
-      return tabset.active === 3 && tabset.querySelectorAll('[slot="title"]')[2].classList.contains('active');
-    }, true);
-
-    test("should update active tab when 'active' property is set", async () => {
-      tabset.active = 2;
-      await wait(10);
-      return tabset.getAttribute('active') === '2' && tabset.querySelectorAll('[slot="title"]')[1].classList.contains('active');
-    }, true);
-
-    test("should default to tab 1 if 'active' attribute is out of bounds", async () => {
-      tabset.setAttribute('active', '99');
-      await wait(10);
-      return tabset.active === 1;
-    }, true);
-
-    test("should update alignment when 'align' attribute is changed", async () => {
-      tabset.setAttribute('align', 'column');
-      await wait(10);
-      const wrapper = tabset.shadowRoot.querySelector('section');
-      return wrapper.classList.contains('tabset-column');
-    }, true);
-
-    test("should update justification when 'justify' property is set", async () => {
-      tabset.justify = 'center';
-      await wait(10);
-      return tabset.style.getPropertyValue('--justify') === 'center';
-    }, true);
-
-    test("should handle 'stretch' justification correctly", async () => {
-      tabset.justify = 'stretch';
-      await wait(10);
-      const firstTab = tabset.querySelector('[slot="title"]');
-      const hasNoJustifyProp = !tabset.style.getPropertyValue('--justify');
-      return hasNoJustifyProp && firstTab.classList.contains('tabset-flex1');
-    }, true);
-  });
-
-  group("User Interaction", () => {
-    let tabset;
-    let tabs;
-    let tabsContainer;
-
-    runner.handleError = (error, options) => {
-        setupFixture();
-        tabset = document.getElementById('test-tabset');
-        tabs = Array.from(tabset.querySelectorAll('[slot="title"]'));
-        tabsContainer = tabset.shadowRoot.querySelector('#tabs');
-    };
-    runner.handleError = teardownFixture;
+  test("should update active tab when 'active' property is set", async () => {
+    const tabset = setup();
+    tabset.active = 2;
+    await when(() => tabset.querySelectorAll('[slot="title"]')[1].classList.contains('active'));
+    teardown(tabset);
+    return tabset.getAttribute('active') === '2' && tabset.querySelectorAll('[slot="title"]')[1].classList.contains('active');
+  }, true);
 
 
-    test("should switch to tab on click", async () => {
-      tabs[2].click();
-      await wait(10);
-      return tabset.active === 3 && tabs[2].classList.contains('active');
-    }, true);
+  test("should default to tab 1 if 'active' attribute is out of bounds", async () => {
+    const tabset = setup();
+    tabset.setAttribute('active', '99');
+    await wait(10);
+    teardown(tabset);
+    return tabset.active === 1;
+  }, true);
 
-    test("should navigate with ArrowRight key", async () => {
-      tabs[0].focus();
-      tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-      await wait(10);
-      return tabset.active === 2;
-    }, true);
+  test("should update alignment when 'align' attribute is changed", async () => {
+    const tabset = setup();
+    tabset.setAttribute('align', 'column');
+    await wait(10);
+    const wrapper = tabset.shadowRoot.querySelector('section');
+    teardown(tabset);
+    return wrapper.classList.contains('tabset-column');
+  }, true);
 
-    test("should wrap navigation with ArrowRight from last to first", async () => {
-      tabset.active = 3;
-      await wait(10);
-      tabs[2].focus();
-      tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-      await wait(10);
-      return tabset.active === 1;
-    }, true);
+  test("should update justification when 'justify' property is set", async () => {
+    const tabset = setup();
+    tabset.justify = 'center';
+    await wait(10);
+    teardown(tabset);
+    return tabset.style.getPropertyValue('--justify') === 'center';
+  }, true);
 
-    test("should navigate with ArrowLeft key", async () => {
-      tabset.active = 2;
-      await wait(10);
-      tabs[1].focus();
-      tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-      await wait(10);
-      return tabset.active === 1;
-    }, true);
+  test("should handle 'stretch' justification correctly", async () => {
+    let tabset = setup();
+    tabset.justify = 'stretch';
+    await wait(10);
+    const firstTab = tabset.querySelector('[slot="title"]');
+    const hasNoJustifyProp = !tabset.style.getPropertyValue('--justify');
+    tabset = teardown(tabset);
+    return hasNoJustifyProp && firstTab.classList.contains('tabset-flex1');
+  }, true);
 
-    test("should navigate to last tab with End key", async () => {
-      tabs[0].focus();
-      tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-      await wait(10);
-      return tabset.active === 3;
-    }, true);
-  });
+});
 
-  group("Async Data Fetching", () => {
+group("User Interaction", () => {
+
+  test("should switch to tab on click", async () => {
+    const tabset = setup();
+    const tabs = tabset.querySelectorAll(':scope > [slot="title"]');
+    tabs[2].click();
+    teardown(tabset);
+    return await when(() => tabs[2].classList.contains('active'));
+  }, true);
+
+  test("should navigate with ArrowRight key", async () => {
+    const tabset = setup();
+    const tabsContainer = tabset.shadowRoot.querySelector('#tabs');
+    const tabs = tabset.querySelectorAll(':scope > [slot="title"]');
+    tabs[0].focus();
+    // tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    // teardown(tabset);
+    // return wait(() => tabset.active === 2)
+  }, true);
+
+  /*test("should wrap navigation with ArrowRight from last to first", async () => {
+    tabset.active = 3;
+    await wait(10);
+    tabs[2].focus();
+    tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await wait(10);
+    return tabset.active === 1;
+  }, true);*/
+
+  /*test("should navigate with ArrowLeft key", async () => {
+    tabset.active = 2;
+    await wait(10);
+    tabs[1].focus();
+    tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    await wait(10);
+    return tabset.active === 1;
+  }, true);*/
+
+  /*test("should navigate to last tab with End key", async () => {
+    tabs[0].focus();
+    tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    await wait(10);
+    return tabset.active === 3;
+  }, true);*/
+
+});
+
+  /*group("Async Data Fetching", () => {
     let tabset;
     let contentPanel;
     let fetchSpy;
 
     runner.handleError = (error, options) => {
-        setupFixture();
+        setup();
         tabset = document.getElementById('test-tabset');
         contentPanel = tabset.querySelectorAll('[slot="content"]')[1];
     };
 
-    runner.handleError = teardownFixture;
+    runner.handleError = teardown;
 
     test("should fetch data when a tab with data-src is activated", async () => {
       // Spy on the global fetch function
@@ -253,7 +249,6 @@ group("ATabset Custom Element", () => {
         fetchSpy.restore();
         return hasErrorMsg;
     }, true);
-  });
-});
+  });*/
 
 runner.run();

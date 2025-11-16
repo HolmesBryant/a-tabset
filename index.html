@@ -27,13 +27,12 @@
 	<section id="demo">
 		<h2>Demo</h2>
 
-		<form class="flex start" onsubmit="return false">
-			<fieldset>
+		<form onsubmit="return false">
+			<fieldset class="flex center">
 				<legend>Attributes</legend>
 
-				<div class="flex space-between">
+				<div class="flex column gap0">
 				<label for="demo-active">active</label>
-
 					<a-bind
 						model="a-tabset"
 						property="active">
@@ -46,7 +45,7 @@
 					</a-bind>
 				</div>
 
-				<div class="flex space-between">
+				<div class="flex column gap0">
 				<label for="demo-align">align</label>
 
 					<a-bind
@@ -64,7 +63,7 @@
 					</a-bind>
 				</div>
 
-				<div class="flex space-between">
+				<div class="flex column gap0">
 				<label for="demo-justify">justify</label>
 
 					<a-bind
@@ -73,10 +72,10 @@
 						<select
 							id="demo-justify"
 							class="flex1">
-							<option>stretch</option>
-							<option value="start">start (default)</option>
-							<option>end</option>
+							<option value="start">start</option>
 							<option>center</option>
+							<option>end</option>
+							<option value="stretch">stretch (default)</option>
 							<option>space-around</option>
 							<option>space-between</option>
 						</select>
@@ -89,7 +88,7 @@
 
 		<div id="demo-result">
 			<a-tabset
-				align="column"
+				justify="stretch"
 				id="tabs-demo">
 				<strong slot="title">Tab One</strong>
 				<div slot="content">
