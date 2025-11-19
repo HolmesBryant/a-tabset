@@ -8,6 +8,15 @@ Demo: [https://holmesbryant.github.io/bueno-carousel/](https://holmesbryant.gith
 
 ## Changelog
 
+* v2.0 - Refactored
+- Made all content the same height as the tallest container.
+- Added several css custom properties.
+- Setting the height on the a-tabset element itself works better.
+- Tabs are now sticky.
+- You can now switch tabs with arrow keys.
+
+* v1.2 - Added (css) z-index to content containers.
+
 * v1.1 - Added ability to import html file into tab contents instead of embedding the html.
 * v1.0 - initial commit
 

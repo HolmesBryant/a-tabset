@@ -13,6 +13,7 @@ const {
   group,
   test,
   spyOn,
+  throws,
   wait,
   when
 } = runner;
@@ -45,7 +46,7 @@ function teardown(tabset) {
 
 info("ATabset Custom Element");
 
-/*group("Initialization and Rendering", () => {
+group("Initialization and Rendering", () => {
 
   // Setup the fixture once for this group
   const tabset = setup();
@@ -75,7 +76,7 @@ info("ATabset Custom Element");
 
   // Teardown after the group
   teardown(tabset);
-});*/
+});
 
 group("Attribute and Property Management", () => {
   // Run setup and teardown for each test in this group
@@ -100,9 +101,12 @@ group("Attribute and Property Management", () => {
 
   test("should default to tab 1 if 'active' attribute is out of bounds", async () => {
     const tabset = setup();
+    const originalConsoleError = console.error;
+    console.warn = () => {};
     tabset.setAttribute('active', '99');
     await wait(10);
     teardown(tabset);
+    console.warn = originalConsoleError;
     return tabset.active === 1;
   }, true);
 
@@ -150,105 +154,145 @@ group("User Interaction", () => {
     const tabsContainer = tabset.shadowRoot.querySelector('#tabs');
     const tabs = tabset.querySelectorAll(':scope > [slot="title"]');
     tabs[0].focus();
-    // tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    // teardown(tabset);
-    // return wait(() => tabset.active === 2)
+    await wait(10);
+    tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    const verdict = tabset.active === 2;
+    teardown(tabset);
+    return verdict;
   }, true);
 
-  /*test("should wrap navigation with ArrowRight from last to first", async () => {
+  test("should wrap navigation with ArrowRight from last to first", async () => {
+    const tabset = setup();
+    const tabs = tabset.querySelectorAll(':scope > [slot="title"]');
+    const tabsContainer = tabset.shadowRoot.querySelector('#tabs');
     tabset.active = 3;
     await wait(10);
     tabs[2].focus();
     tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await wait(10);
-    return tabset.active === 1;
-  }, true);*/
+    const verdict = tabset.active === 1;
+    teardown(tabset);
+    return verdict;
+  }, true);
 
-  /*test("should navigate with ArrowLeft key", async () => {
+  test("should navigate with ArrowLeft key", async () => {
+    const tabset = setup();
+    const tabs = tabset.querySelectorAll(':scope > [slot="title"]');
+    const tabsContainer = tabset.shadowRoot.querySelector('#tabs');
     tabset.active = 2;
     await wait(10);
     tabs[1].focus();
     tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     await wait(10);
-    return tabset.active === 1;
-  }, true);*/
+    const verdict = tabset.active === 1;
+    teardown(tabset);
+    return verdict;
+  }, true);
 
-  /*test("should navigate to last tab with End key", async () => {
+  test("should navigate to last tab with End key", async () => {
+    const tabset = setup();
+    const tabs = tabset.querySelectorAll(':scope > [slot="title"]');
+    const tabsContainer = tabset.shadowRoot.querySelector('#tabs');
     tabs[0].focus();
     tabsContainer.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     await wait(10);
-    return tabset.active === 3;
-  }, true);*/
+    const verdict = tabset.active === 3;
+    teardown(tabset);
+    return verdict;
+  }, true);
 
 });
 
-  /*group("Async Data Fetching", () => {
-    let tabset;
-    let contentPanel;
-    let fetchSpy;
-
-    runner.handleError = (error, options) => {
-        setup();
-        tabset = document.getElementById('test-tabset');
-        contentPanel = tabset.querySelectorAll('[slot="content"]')[1];
-    };
+  group("Async Data Fetching", () => {
 
     runner.handleError = teardown;
 
     test("should fetch data when a tab with data-src is activated", async () => {
-      // Spy on the global fetch function
-      fetchSpy = spyOn(window, 'fetch');
-      window.fetch.and = Promise.resolve(new Response('<div>Mock Content</div>', { status: 200 }));
+      let verdict = false;
+      let tabset = setup();
+      let contentPanel = tabset.querySelectorAll('[slot="content"]')[1];
+      let calledUrl;
+      const originalFetch = window.fetch;
 
-      tabset.active = 2; // Activate the tab with data-src
-      await when(() => fetchSpy.callCount > 0, 500); // Wait until fetch is called
+      try {
+        window.fetch = (url) => {
+          calledUrl = url;
+          return Promise.resolve(new Response('<div>Mock Content</div>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html' }
+          }));
+        };
 
-      const wasCalled = fetchSpy.callCount === 1;
-      const urlCalled = fetchSpy.calls[0][0] === '/mock/data.html';
+        tabset.active = 2;
+        await when(() => contentPanel.textContent.includes('Mock Content'), 500);
+        const urlIsCorrect = calledUrl === '/tests/mock-data.html';
+        const contentIsSet = contentPanel.textContent.includes('Mock Content');
+        verdict = urlIsCorrect && contentIsSet;
+      } finally {
+        window.fetch = originalFetch;
+        teardown(tabset);
+      }
 
-      // Since Sanitizer API might not be available, we check textContent as a fallback
-      await when(() => contentPanel.textContent.includes('Mock Content'), 500);
-      const contentIsSet = contentPanel.textContent.includes('Mock Content');
-
-      fetchSpy.restore();
-      return wasCalled && urlCalled && contentIsSet;
+      return verdict;
     }, true);
 
-    test("should use cache on second activation and not fetch again", async () => {
-        fetchSpy = spyOn(window, 'fetch');
-        window.fetch.and = Promise.resolve(new Response('<div>Mock Content</div>', { status: 200 }));
 
-        // First activation
+    test("should use cache on second activation and not fetch again", async () => {
+      let tabset = setup();
+      let contentPanel = tabset.querySelectorAll('[slot="content"]')[1];
+      const originalFetch = window.fetch;
+      let fetchCallCount = 0;
+
+      try {
+        window.fetch = () => {
+          fetchCallCount++;
+          return Promise.resolve(new Response('<div>Mock Content</div>', { status: 200 }));
+        };
+
+        // First activation - this should trigger the fetch
         tabset.active = 2;
-        await when(() => fetchSpy.callCount === 1, 500);
+        await when(() => contentPanel.textContent.includes('Mock Content'), 500);
 
         // Switch away
         tabset.active = 1;
         await wait(20);
 
-        // Second activation
+        // Second activation - this should use the cache
         tabset.active = 2;
         await wait(20);
 
-        // Fetch should NOT have been called again
-        const callCountIsOne = fetchSpy.callCount === 1;
-
-        fetchSpy.restore();
+        const callCountIsOne = fetchCallCount === 1;
         return callCountIsOne;
+      } finally {
+        window.fetch = originalFetch;
+        teardown(tabset);
+      }
     }, true);
 
     test("should display an error message on failed fetch", async () => {
-        fetchSpy = spyOn(window, 'fetch');
-        window.fetch.and = Promise.reject(new Error('Network failure'));
+      let verdict = false;
+      let tabset = setup();
+      let contentPanel = tabset.querySelectorAll('[slot="content"]')[1];
+      const originalFetch = window.fetch;
+      const originalConsoleError = console.error;
 
+      try {
+        window.fetch = () => {
+          return Promise.reject(new Error('Network failure'));
+        };
+        console.error = () => {};
         tabset.active = 2;
+        verdict = await when(() => contentPanel.textContent.includes('Network failure'), 500);
+      } finally {
+        window.fetch = originalFetch;
+        console.error = originalConsoleError;
+        teardown(tabset);
+      }
 
-        await when(() => contentPanel.textContent.includes('Failed to load content'), 500);
-        const hasErrorMsg = contentPanel.textContent.includes('Failed to load content');
-
-        fetchSpy.restore();
-        return hasErrorMsg;
-    }, true);
-  });*/
+      return verdict;
+    },
+      true
+    );
+  });
 
 runner.run();

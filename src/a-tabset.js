@@ -1,308 +1,513 @@
 /**
- * A custom element that creates a tabbed interface.
- * @class ATabset
- * @extends HTMLElement
+ * @file A custom HTML element that creates a tabbed interface.
  * @author Holmes Bryant <https://github.com/HolmesBryant>
- * @license GPL-3.0
+ * @version 3.0
+ * @license MIT
  */
-export default class ATabset extends HTMLElement {
-  // ---- Attributes
 
-  /**
-   * The index of the currently active tab (1-based).
-   * @type {number}
-   * @private
-   * @default 1
-   */
+/**
+ * A custom HTML element that renders a set of tabs and content panels.
+ *
+ * @class ATabset
+ * @extends {HTMLElement}
+ *
+ * @property {number} active - The index of the currently active tab (1-based).
+ * @property {'row'|'row-reverse'|'column'|'column-reverse'} align - The alignment of the tabs relative to the content. Defaults to 'row'.
+ * @property {'stretch'|'start'|'center'|'end'|'space-between'|'space-around'} justify - The justification of the tabs within the tab bar. Defaults to 'stretch'.
+ * @property {boolean} sanitize - Whether to sanitize dynamically loaded HTML content. Defaults to false.
+ *
+ * @cssprop [--bg1-color=hsl(45, 40%, 98.039%)] - Background color for active tabs and content.
+ * @cssprop [--bg2-color=hsl(40, 23.077%, 94.902%)] - Background color for the tab bar.
+ * @cssprop [--bg3-color=hsl(40, 17.647%, 90%)] - Background color for inactive tabs.
+ * @cssprop [--bg4-color=hsl(38.182, 15.068%, 85.686%)] - Hover background color for tabs.
+ * @cssprop [--border-color=hsl(40, 17.647%, 83.333%)] - Border color for the component.
+ * @cssprop [--text-color=hsl(36, 8.8757%, 33.137%)] - Text color for the component.
+ * @cssprop [--tab-radius=5px] - Border radius for the tabs.
+ * @cssprop [--content-radius=20% 0] - Border radius for the content pane.
+ * @cssprop [--tab-padding=.25rem] - Padding for the tabs.
+ * @cssprop [--content-padding=5% 1rem 1rem 5%] - Padding for the content pane.
+ * @cssprop [--transition=all .25s] - CSS transition for various properties.
+ *
+ * @slot title - Holds the elements to be used as tab titles.
+ * @slot content - Holds the elements to be used as tab content panels.
+ *
+ * @example
+ * <a-tabset active="2" align="column">
+ *   <h2 slot="title">Tab 1</h2>
+ *   <div slot="content">Content for the first tab.</div>
+ *   <h2 slot="title">Tab 2</h2>
+ *   <div slot="content">Content for the second tab.</div>
+ * </a-tabset>
+ */
+class ATabset extends HTMLElement {
+  // Attributes
+
+  /** @private @type {number} */
   #active = 1;
 
-  /**
-   * The orientation of the tabset. Acceptable values are "row", "row-reverse", "column", "column-reverse".
-   * @type {String}
-   * @private
-   */
+  /** @private @type {string} */
   #align = "row";
 
-  /**
-   * The justification of the tabs. Acceptable values are "start", "end", "center", "stretch", "space-around", "space-between"
-   * @type {String}
-   * @private
-   */
+  /** @private @type {string} */
   #justify = "stretch";
 
-  // ---- Private
+  /** @private @type {boolean} */
+  #sanitize = false;
 
-  #abortController;
+  // Private Properties
 
-  /**
-   * Caching mechanism for fetched content to prevent redundant network requests.
-   * @type {Map<string, string>}
-   * @private
-   */
-  #cache = new Map();
-
-  #contents;
-
-  #main;
-
+  /** @private @type {NodeListOf<HTMLElement>} */
   #tabs;
 
+  /** @private @type {HTMLElement} */
+  #tabPane;
+
+  /** @private @type {HTMLElement} */
+  #contentPane;
+
+  /** @private @static @type {Promise<DOMPurify>} */
   static #domPurifyPromise;
 
-  // ---- Public
-
+  // Public Properties
+  /**
+   * The URL to load the DOMPurify library from.
+   * @type {string}
+   */
   static domPurifyUrl = "https://cdn.jsdelivr.net/npm/dompurify@3.1.5/dist/purify.es.mjs";
 
   /**
-   * The observed attributes for this element.
-   * @static
+   * An array of attribute names to observe for changes.
    * @type {string[]}
    */
-  static observedAttributes = [
-    'active',
-    'align',
-    'justify'
-  ];
+  static observedAttributes = ['active', 'align', 'justify', 'sanitize'];
 
   /**
-   * The template for the tabset's shadow DOM.
-   * @static
+   * The HTML template for the component's shadow DOM.
    * @type {HTMLTemplateElement}
    */
   static template = document.createElement('template');
-
   static {
     this.template.innerHTML = `
-      <style>
+    <style>
+      :host {
+        --bg1-color: hsl(45, 40%, 98.039%);
+        --bg2-color: hsl(40, 23.077%, 94.902%);
+        --bg3-color: hsl(40, 17.647%, 90%);
+        --bg4-color: hsl(38.182, 15.068%, 85.686%);
+        --border-color: hsl(40, 17.647%, 83.333%);
+        --text-color: hsl(36, 8.8757%, 33.137%);
+        --tab-radius: 5px;
+        --content-radius: 0 0 10px 10px;
+        --tab-padding: .25rem;
+        --content-padding: 1rem;
+        --transition: all .25s;
+
+        display: block;
+        overflow: hidden;
+      }
+
+      @media (prefers-color-scheme: dark) {
         :host {
-          --bg-active: white;
-          --bg-inactive: lightgray;
-          --border-color: silver;
-          --justify: start;
-          --pad: .5rem;
-          --transition-duration: .25s;
-          --height: 100%;
-          display: flex;
-          min-height: var(--height);
+          --bg1-color: rgb(20, 20, 20);
+          --bg2-color: rgb(40,40,40);
+          --bg3-color: rgb(60, 60, 60);
+          --bg4-color:  gainsboro;
+          --border-color: dimgray;
+          --text-color: snow;
         }
+      }
 
-        @media (prefers-color-scheme: dark) {
-          :host {
-            --bg-active: hsl(0, 0%, 40%);
-            --bg-inactive: hsl(0, 0%, 20%);
-          }
-        }
+        /*---------------*/
+       /**** Borders ****/
+      /*---------------*/
 
-        section {
-          display: flex;
-          flex-direction: column;
-          height: inherit;
-          overflow: hidden;
-        }
+      #tabs li {
+        border-style: solid;
+        border-color: var(--border-color);
+        border-radius: var(--tab-radius);
+      }
 
-        section.tabset-column { flex-direction: row; }
-        section.tabset-column-reverse { flex-direction: row-reverse; }
+      :host(:not([align])) #tabs li,
+      :host([align="row"]) #tabs li {
+        border-width: 1px 1px 0 1px;
+        border-bottom-right-radius: 0;
+        border-bottom-left-radius: 0;
+      }
 
-        section.tabset-column #tabs,
-        section.tabset-column-reverse #tabs { flex-direction: column; }
+      :host([align="row-reverse"]) #tabs li {
+        border-width: 0 1px 1px 1px;
+        border-top-right-radius: 0;
+        border-top-left-radius: 0;
+      }
 
-        section.tabset-row-reverse #tabs { flex-direction: row-reverse; }
+      :host([align="column"]) #tabs li {
+        border-width: 1px 0 1px 1px;
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+      }
 
-        .flex1 { flex: 1; }
+      :host([align="column-reverse"]) #tabs li {
+        border-width: 1px 1px 1px 0;
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
+      }
 
-        #tabs {
-          display: flex;
-          flex-direction: row;
-          flex-wrap: nowrap;
-          justify-content: var(--justify);
-          position: relative;
-          z-index: 1;
-        }
+      #content-pane {
+        border: 1px solid var(--border-color);
+        border-radius: var(--content-radius);
+      }
 
-        .tabset-column #tabs { left: 1px; }
-        .tabset-column-reverse #tabs { left: -1px; }
+        /*-------------------*/
+       /**** Backgrounds ****/
+      /*-------------------*/
 
-        #content {
-          background: var(--bg-active);
-          border: 1px solid var(--border-color);
-          box-sizing: border-box;
-          flex: 1;
-          height: inherit;
-          position: relative;
-          z-index: 0;
-        }
+      #tabs
+      { background: var(--bg2-color); }
 
-        ::slotted(.tabset-flex0) { flex-basis: max-content; }
-        ::slotted(.tabset-flex1) { flex: 1; }
+      #tabs li
+      { background: var(--bg3-color); }
 
-        ::slotted(.tabset-tab) {
-          background: var(--bg-inactive);
-          border-style: solid;
-          border-width: 1px;
-          border-color: var(--border-color);
-          box-sizing: content-box;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: var(--pad);
-          position: relative;
-          transition: background var(--transition-duration);
-          z-index: 1;
-        }
+      #tabs li[active],
+      #content-pane > section[active]
+      { background: var(--bg1-color) }
 
-        ::slotted(.tabset-tab:focus-visible) {
-          outline: 2px solid blue;
-          outline-offset: -2px;
-        }
+      #tabs li:not([active]):hover
+      { background: var(--accent-color) }
 
-        ::slotted(.tabset-tab.tabset-row.active) { border-bottom-width: 0; }
-        ::slotted(.tabset-tab.tabset-column),
-        ::slotted(.tabset-tab.tabset-column-reverse) { width: 100%; }
-        ::slotted(.tabset-tab.active) { background: var(--bg-active); }
-        ::slotted(.tabset-tab.tabset-row.active) { margin-bottom: -1px; }
-        ::slotted(.tabset-tab.tabset-column.active) { border-right-width: 0; }
-        ::slotted(.tabset-tab.tabset-column-reverse.active) { border-left-width: 0; }
+        /*------------*/
+       /**** Text ****/
+      /*------------*/
 
-        ::slotted(.tabset-content) {
-          box-sizing: border-box;
-          display: none;
-          height: 100%;
-          padding: var(--pad);
-          width: 100%;
-        }
 
-        ::slotted(.tabset-content.active) {
-          display: block;
-        }
-      </style>
+        /*------------*/
+       /**** Misc ****/
+      /*------------*/
 
-      <section part="wrapper">
-        <div id="tabs" role="tablist" part="tabs">
-          <slot name="title"></slot>
-        </div>
-        <div id="content" part="content">
-          <slot name="content"></slot>
-        </div>
-      </section>
+      .initial-slots { display: none; }
+
+      #wrapper {
+        display: flex;
+        flex: 1;
+        height: inherit;
+        min-height: 0;
+      }
+
+      #tabs {
+        display: flex;
+        flex-shrink: 0;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+
+      #tabs li {
+        align-items: center;
+        box-sizing: border-box;
+        cursor: pointer;
+        display: flex;
+        justify-content: center;
+        padding: var(--tab-padding);
+        transition: var(--transition);
+      }
+
+      #content-pane {
+        display: grid;
+        flex-grow: 1;
+        position: relative;
+        overflow-x: hidden;
+        overflow-y: auto;
+        z-index: 0;
+      }
+
+       #content-pane > section {
+        box-sizing: border-box;
+        grid-area: 1 / 1;
+        padding: var(--content-padding);
+        opacity: 0;
+        visibility: hidden;
+        transition: var(--transition);
+      }
+
+      #content-pane > section[active] {
+        visibility: visible;
+        opacity: 1;
+        z-index: 1;
+      }
+
+      /**** Rows ****/
+
+      :host(:not([align])) #wrapper,
+      :host([align="row"]) #wrapper
+      { flex-direction: column; }
+
+      :host(:not([align])) #tabs li,
+      :host([align="row"]) #tabs li
+      { margin-right: -1px; }
+
+      :host(:not([align])) #tabs li[active],
+      :host([align="row"]) #tabs li[active]
+      { margin-bottom: -1px; }
+
+      :host([align="row-reverse"]) #wrapper
+      { flex-direction: column-reverse; }
+
+      :host([align="row-reverse"]) #tabs li
+      { margin-right: -1px; }
+
+      :host([align="row-reverse"]) #tabs li[active]
+      { margin-top: -1px; }
+
+      :host([align="row-reverse"]) #tabs {
+        top: auto;
+        bottom: 0;
+      }
+
+      /**** Columns ****/
+
+      :host([align="column"]) #wrapper
+      { flex-direction: row; }
+
+      :host([align="column"]) #tabs
+      { flex-direction: column; }
+
+      :host([align="column"]) #tabs li
+      { margin-bottom: -1px; }
+
+      :host([align="column"]) #tabs li[active]
+      { margin-right: -1px; }
+
+      :host([align="column-reverse"]) #wrapper
+      { flex-direction: row-reverse; }
+
+      :host([align="column-reverse"]) #tabs
+      { flex-direction: column; }
+
+      :host([align="column-reverse"]) #tabs li {
+        margin-bottom: -1px;
+        margin-left: -1px;
+      }
+
+      /**** Justify ****/
+
+      :host([justify="center"]) #tabs
+      { justify-content: center; }
+
+      :host([justify="end"]) #tabs
+      { justify-content: flex-end; }
+
+      :host([justify="stretch"]) #tabs li
+      { flex-grow: 1; }
+
+      :host([justify="space-between"]) #tabs
+      { justify-content: space-between; }
+
+      :host([justify="space-around"]) #tabs
+      { justify-content: space-around; }
+    </style>
+
+    <div id="wrapper">
+      <menu id="tabs" role="tablist"></menu>
+      <div id="content-pane" role="tabpane"></div>
+    </div>
+    <div class="initial-slots">
+      <slot name="title"></slot>
+      <slot name="content"></slot>
+    </div>
     `;
   }
 
-  /**
-   * @constructor
-   */
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
   }
 
-  // ---- LIFECYCLE
-
   /**
-   * Called when an observed attribute changes.
-   * @param {string} attr The name of the attribute.
-   * @param {string} oldval The old value of the attribute.
-   * @param {string} newval The new value of the attribute.
+   * Called when an observed attribute has been added, removed, or changed.
+   * @param {string} attr - The name of the attribute.
+   * @param {string|null} oldval - The old value of the attribute.
+   * @param {string|null} newval - The new value of the attribute.
+   * @private
    */
   attributeChangedCallback(attr, oldval, newval) {
     if (oldval === newval) return;
     switch (attr) {
-      case 'active': {
-        const newIndex = parseInt(newval, 10);
-        // IMPROVEMENT: Gracefully handle non-numeric inputs for the 'active' attribute.
-        if (isNaN(newIndex)) {
-          console.warn(`ATabset: Invalid 'active' attribute value "${newval}". It must be a number.`, this);
-          this.#active = 1; // Default to the first tab
-        } else {
-          this.#active = newIndex;
-        }
-        this.#selectTab(this.#active);
+      case 'active':
+        newval = +newval;
+        this.#active = newval;
+        this.#updateActive(oldval, newval);
         break;
-      }
       case 'align':
         this.#align = newval;
-        this.#setAlign(newval);
         break;
       case 'justify':
         this.#justify = newval;
-        this.#setJustify(newval);
         break;
+      case 'sanitize':
+        newval = newval !== false && newval !== 'false';
+        this.#sanitize = newval;
     }
+
+    if (window.abind) abind.update(this, attr, newval);
   }
 
   /**
-   * Called when the element is connected to the DOM.
+   * Called when the element is inserted into a document.
+   * @private
    */
   connectedCallback() {
-    this.shadowRoot.appendChild(ATabset.template.content.cloneNode(true));
+    this.shadowRoot.append(ATabset.template.content.cloneNode(true));
+    this.#tabPane = this.shadowRoot.querySelector('#tabs');
+    this.#contentPane = this.shadowRoot.querySelector('#content-pane');
+
+    this.#handleSlots();
+    this.#tabs = this.shadowRoot.querySelectorAll('#tabs li');
+    this.#updateActive(null, this.active);
+
+    this.#tabPane.addEventListener('click', this.#onTabClick.bind(this));
+    this.#tabPane.addEventListener('keydown', this.#onKeyDown.bind(this));
+  }
+
+  /**
+   * Processes the initial title and content slots to create the tab structure.
+   * @private
+   */
+  #handleSlots() {
     const titleSlot = this.shadowRoot.querySelector('slot[name="title"]');
     const contentSlot = this.shadowRoot.querySelector('slot[name="content"]');
-    const tabsContainer = this.shadowRoot.querySelector('#tabs');
 
-    this.#abortController = new AbortController();
-    this.#main = this.shadowRoot.querySelector('section');
-    this.#tabs = titleSlot.assignedElements({ flatten: true }).filter(el => el.parentElement === this);
-    this.#contents = contentSlot.assignedElements({ flatten: true }).filter(el => el.parentElement === this);
+    titleSlot.assignedElements().forEach((title, index) => {
+      const newSlotName = `title-${index}`;
+      title.slot = newSlotName;
+      const li = document.createElement('li');
+      li.dataset.index = index + 1;
+      li.setAttribute('role', 'tab');
+      li.setAttribute('tabindex', -1);
+      const newSlot = document.createElement('slot');
+      newSlot.name = newSlotName;
+      li.appendChild(newSlot);
+      this.#tabPane.appendChild(li);
+    });
 
-    this.#setAlign(this.align);
-    this.#setJustify(this.justify);
-    this.#renderTabs();
-    this.#selectTab(this.active);
-
-    tabsContainer.addEventListener('click', this.#handleClick.bind(this), { signal: this.#abortController.signal });
-    tabsContainer.addEventListener('focus', this.#handleFocus.bind(this), { signal: this.#abortController.signal, bubbles: true });
-    tabsContainer.addEventListener('keydown', this.#handleKeyDown.bind(this), { signal: this.#abortController.signal });
+    contentSlot.assignedElements().forEach((content, index) => {
+      const newSlotName = `content-${index}`;
+      content.slot = newSlotName;
+      const section = document.createElement('section');
+      section.setAttribute('role', 'tabpanel');
+      const newSlot = document.createElement('slot');
+      newSlot.name = newSlotName;
+      section.appendChild(newSlot);
+      this.#contentPane.appendChild(section);
+    });
   }
 
   /**
-   * Called when the element is disconnected from the DOM.
+   * Handles keyboard navigation for the tabs (arrow keys, Home, End).
+   * @param {KeyboardEvent} event - The keyboard event.
+   * @private
    */
-  disconnectedCallback() {
-    if (this.#abortController) {
-      this.#abortController.abort();
-      this.#abortController = null;
-    }
-    this.#contents = null;
-    this.#tabs = null;
-    this.#main = null;
-  }
+  #onKeyDown(event) {
+    if (!this.#tabs || this.#tabs.length === 0) return;
 
-  // ---- PRIVATE
+    const activeIndex = this.active - 1;
+    let newIndex = activeIndex;
 
-  /**
-   * Fetches content from a URL, caches it, and safely inserts it into the DOM.
-   * @param {HTMLElement} elem The element to populate.
-   * @param {string} src The URL to fetch content from.
-   */
-  async fetchData(elem, src) {
-    let content;
-    if (this.#cache.has(src)) {
-      this.#setHTML(elem, this.#cache.get(src));
+    const isVertical = this.align === 'column' || this.align === 'column-reverse';
+    const isHorizontal = !isVertical;
+    const numTabs = this.#tabs.length;
+
+    if (event.key === 'ArrowRight' && isHorizontal) {
+      newIndex = (activeIndex + 1) % numTabs;
+    } else if (event.key === 'ArrowLeft' && isHorizontal) {
+      newIndex = (activeIndex - 1 + numTabs) % numTabs;
+    } else if (event.key === 'ArrowDown' && isVertical) {
+      newIndex = (activeIndex + 1) % numTabs;
+    } else if (event.key === 'ArrowUp' && isVertical) {
+      newIndex = (activeIndex - 1 + numTabs) % numTabs;
+    } else if (event.key === 'Home') {
+      newIndex = 0;
+    } else if (event.key === 'End') {
+      newIndex = numTabs - 1;
+    } else {
       return;
     }
 
-    try {
-      const response = await fetch(src, { signal: this.#abortController?.signal });
-      if (!response.ok) {
-        content = `Fetch Error! Status: ${response.status}`;
-        console.error(content);
-        return elem.innerHTML = `<p>${content}</p>`;
+    event.preventDefault();
+    this.#tabs[newIndex].focus();
+    this.active = newIndex + 1;
+  }
+
+  /**
+   * Handles click events on the tabs to change the active tab.
+   * @param {MouseEvent} event - The click event.
+   * @private
+   */
+  #onTabClick(event) {
+    const path = event.composedPath();
+    const li = path.find(element =>
+      element.parentElement === this.#tabPane && element.hasAttribute('data-index')
+    );
+    if (li) { this.active = li.dataset.index; }
+  }
+
+  /**
+   * Updates the active tab and content panel. Fetches remote content if necessary.
+   * @param {string|null} oldval - The previous active tab index.
+   * @param {string|null} newval - The new active tab index.
+   * @private
+   */
+  async #updateActive(oldval, newval) {
+    oldval = oldval || 1;
+
+    if (!this.#tabs) return;
+
+    const sections = Array.from(this.#contentPane.children);
+    const oldIndex = parseInt(oldval, 10) - 1;
+    const newIndex = parseInt(newval, 10) - 1;
+
+    // Deactivate the old tab and content
+    if (oldIndex >= 0 && this.#tabs[oldIndex]) {
+      this.#tabs[oldIndex].removeAttribute('active');
+      this.#tabs[oldIndex].setAttribute('tabindex', '-1');
+      sections[oldIndex].removeAttribute('active');
+    }
+
+    // Activate the new tab and content
+    if (newIndex >= 0 && this.#tabs[newIndex]) {
+      this.#tabs[newIndex].setAttribute('active', '');
+      this.#tabs[newIndex].setAttribute('tabindex', '0');
+
+      const activeSection = sections[newIndex];
+      activeSection.setAttribute('active', '');
+      const activeContent = activeSection.querySelector('slot')?.assignedElements()[0];
+      if (!activeContent) return;
+
+      const src = activeContent.getAttribute('src');
+      if (src && !activeContent.dataset.loaded) {
+        try {
+          const response = await fetch(src);
+          const html = await response.text();
+          if (this.hasAttribute('sanitize')) {
+            await this.#setHTML(activeContent, html);
+          } else {
+            activeContent.innerHTML = html;
+          }
+          activeContent.dataset.loaded = true;
+        } catch (error) {
+          console.error('Failed to fetch content:', error);
+          activeContent.textContent = 'Failed to load content.';
+        }
       }
-      content = await response.text();
-      this.#cache.set(src, content);
-      this.#setHTML(elem, content);
-    } catch (error) {
-      if (error.name === 'AbortError') return;
-      content = `Error fetching content for tab: ${error}`;
-      console.error(error, this);
-      elem.innerHTML = `<p>${content}</p>`;
     }
   }
 
   /**
-   * Sets the HTML content of an element, sanitizing it to prevent XSS.
-   * @param {HTMLElement} elem The element to update.
-   * @param {string} htmlString The HTML string to sanitize and insert.
+   * Safely sets the inner HTML of an element, using the Sanitizer API or DOMPurify as a fallback.
+   * @param {HTMLElement} elem - The element to update.
+   * @param {string} htmlString - The HTML string to set.
+   * @private
    */
   async #setHTML(elem, htmlString) {
     let sanitizer;
@@ -316,178 +521,61 @@ export default class ATabset extends HTMLElement {
   }
 
   /**
-   * Handles click events on the tab container.
-   * @param {MouseEvent} event
+   * Lazily loads the DOMPurify library.
+   * @returns {Promise<DOMPurify>} A promise that resolves to the DOMPurify module.
+   * @private
+   * @static
    */
-  #handleClick(event) {
-    const clickedTab = event.target.closest('[role="tab"]');
-    if (!clickedTab || !this.#tabs.includes(clickedTab)) return;
-
-    const idx = this.#tabs.indexOf(clickedTab) + 1;
-    this.active = idx;
-  }
-
-  #handleFocus(event) {
-    console.log(event);
-  }
-
-  /**
-   * Handles keyboard navigation for the tabs.
-   * @param {KeyboardEvent} event
-   */
-  #handleKeyDown(event) {
-    const activeIndex = this.active - 1;
-    let newIndex = activeIndex;
-
-    const isVertical = this.align === 'column' || this.align === 'column-reverse';
-    const isHorizontal = !isVertical;
-
-    if (event.key === 'ArrowRight' && isHorizontal) {
-      newIndex = (activeIndex + 1) % this.#tabs.length;
-    } else if (event.key === 'ArrowLeft' && isHorizontal) {
-      newIndex = (activeIndex - 1 + this.#tabs.length) % this.#tabs.length;
-    } else if (event.key === 'ArrowDown' && isVertical) {
-      newIndex = (activeIndex + 1) % this.#tabs.length;
-    } else if (event.key === 'ArrowUp' && isVertical) {
-      newIndex = (activeIndex - 1 + this.#tabs.length) % this.#tabs.length;
-    } else if (event.key === 'Home') {
-      newIndex = 0;
-    } else if (event.key === 'End') {
-      newIndex = this.#tabs.length - 1;
-    } else {
-      return; // Exit if it's not a navigation key
-    }
-
-    event.preventDefault();
-    this.#tabs[newIndex].focus();
-    this.active = newIndex + 1;
-  }
-
   static async #loadDOMPurify() {
     if (!this.#domPurifyPromise) {
       this.#domPurifyPromise = import(this.domPurifyUrl).then(module => module.default);
     }
-
     return this.#domPurifyPromise;
   }
 
   /**
-   * Sets the orientation of the tabset.
-   * @param {string} value
+   * Gets the active tab index.
+   * @returns {number} The 1-based index of the active tab.
    */
-  #setAlign(value) {
-    if (!this.#main) return;
-    const trimmedValue = value?.trim() || 'row';
-    const allowed = ['row', 'column', 'row-reverse', 'column-reverse'];
-    if (!allowed.includes(trimmedValue)) return;
-
-    this.#main.className = `tabset-${trimmedValue}`;
-    for (const tab of this.#tabs) {
-      tab.classList.remove(...allowed.map(v => `tabset-${v}`));
-      tab.classList.add(`tabset-${trimmedValue}`);
-    }
-  }
+  get active() { return this.#active }
+  /**
+   * Sets the active tab by its 1-based index.
+   * @param {number} value - The index of the tab to activate.
+   */
+  set active(value) { this.setAttribute('active', +value) }
 
   /**
-   * Sets the justification of the tabs.
-   * @param {string} value
+   * Gets the tab alignment.
+   * @returns {string} The current alignment.
    */
-  #setJustify(value) {
-    if (!this.#main) return;
-    const trimmedValue = value?.trim() || 'start';
-    const allowed = ['stretch', 'start', 'end', 'center', 'space-around', 'space-between'];
-    if (!allowed.includes(trimmedValue)) {
-      console.error(`Error: justify attribute accepts one of ${allowed}. Value given was: ${trimmedValue}`, this);
-      return;
-    }
-
-    const isStretch = trimmedValue === 'stretch';
-    if (!isStretch) {
-      this.style.setProperty('--justify', trimmedValue);
-    } else {
-      this.style.removeProperty('--justify');
-    }
-
-    for (const tab of this.#tabs) {
-      tab.classList.toggle('tabset-flex1', isStretch);
-      tab.classList.toggle('tabset-flex0', !isStretch);
-    }
-  }
-
+  get align() { return this.#align }
   /**
-   * Renders the tabs.
+   * Sets the tab alignment.
+   * @param {string} value - The alignment ('row', 'row-reverse', 'column', 'column-reverse').
    */
-  #renderTabs() {
-    if (!this.#tabs) return;
-    this.#tabs.forEach((tab, index) => {
-      const content = this.#contents[index];
-      const tabId = `tab-${index + 1}`;
-      const panelId = `panel-${index + 1}`;
-
-      tab.id = tabId;
-      tab.setAttribute('role', 'tab');
-      tab.setAttribute('aria-controls', panelId);
-      tab.classList.add('tabset-tab');
-
-      if (content) {
-        content.id = panelId;
-        content.setAttribute('role', 'tabpanel');
-        content.setAttribute('aria-labelledby', tabId);
-        content.classList.add('tabset-content');
-      }
-    });
-  }
-
-  /**
-   * Selects a tab by its index.
-   * @param {number} index The index of the tab to select (1-based).
-   */
-  #selectTab(index) {
-    if (!this.#tabs || this.#tabs.length === 0) return;
-
-    let validIndex = index;
-    if (index < 1 || index > this.#tabs.length) {
-      console.warn(`ATabset: 'active' index ${index} is out of bounds. Defaulting to 1.`, this);
-      validIndex = 1;
-    }
-
-    const realIndex = validIndex - 1;
-
-    this.#tabs.forEach((tab, i) => {
-      const content = this.#contents[i];
-      const isActive = (i === realIndex);
-
-      tab.classList.toggle('active', isActive);
-      tab.setAttribute('aria-selected', isActive);
-      tab.setAttribute('tabindex', isActive ? '0' : '-1');
-
-      if (content) {
-        content.classList.toggle('active', isActive);
-      }
-
-      if (isActive) {
-        const datasrc = content?.dataset.src;
-        if (datasrc) {
-          this.fetchData(content, datasrc);
-        }
-      }
-    });
-
-    if (validIndex !== this.active) this.active = validIndex;
-  }
-
-  // ------ GETTERS / SETTERS
-
-  get active() { return this.#active; }
-  set active(value) { this.setAttribute('active', value); }
-
-  get align() { return this.#align; }
   set align(value) { this.setAttribute('align', value); }
 
-  get justify() { return this.#justify; }
+  /**
+   * Gets the tab justification.
+   * @returns {string} The current justification.
+   */
+  get justify() { return this.#justify }
+  /**
+   * Sets the tab justification.
+   * @param {string} value - The justification ('stretch', 'center', 'end', etc.).
+   */
   set justify(value) { this.setAttribute('justify', value); }
+
+  /**
+   * Gets the sanitize state.
+   * @returns {boolean} Whether sanitization is enabled.
+   */
+  get sanitize() { return this.#sanitize }
+  /**
+   * Sets the sanitize state.
+   * @param {boolean} value - True to enable sanitization for fetched content.
+   */
+  set sanitize(value) { this.setAttribute('sanitize', value); }
 }
 
-if (!customElements.get('a-tabset')) {
-  customElements.define('a-tabset', ATabset);
-}
+if (!customElements.get('a-tabset')) customElements.define('a-tabset', ATabset);
