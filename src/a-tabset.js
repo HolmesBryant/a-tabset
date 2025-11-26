@@ -69,6 +69,11 @@ class ATabset extends HTMLElement {
   static #domPurifyPromise;
 
   // Public Properties
+
+  css = {
+    bg1Color: function() { getComputedStyle(this).getPropertyValue('--bg1-color')}
+  }
+
   /**
    * The URL to load the DOMPurify library from.
    * @type {string}
@@ -103,6 +108,7 @@ class ATabset extends HTMLElement {
         --transition: all .25s;
 
         display: block;
+        height: 100%;
         overflow: hidden;
       }
 
@@ -111,7 +117,7 @@ class ATabset extends HTMLElement {
           --bg1-color: rgb(20, 20, 20);
           --bg2-color: rgb(40,40,40);
           --bg3-color: rgb(60, 60, 60);
-          --bg4-color:  gainsboro;
+          --bg4-color:  rgb(80, 80, 80);
           --border-color: dimgray;
           --text-color: snow;
         }
@@ -169,7 +175,7 @@ class ATabset extends HTMLElement {
 
       #tabs li[active],
       #content-pane > section[active]
-      { background: var(--bg1-color) }
+      { background: var(--bg4-color) }
 
       #tabs li:not([active]):hover
       { background: var(--accent-color) }
@@ -308,9 +314,9 @@ class ATabset extends HTMLElement {
       { justify-content: space-around; }
     </style>
 
-    <div id="wrapper">
-      <menu id="tabs" role="tablist"></menu>
-      <div id="content-pane" role="tabpane"></div>
+    <div id="wrapper" part="wrapper">
+      <menu id="tabs" role="tablist" part="tablist"></menu>
+      <div id="content-pane" role="tabpanels" part="tabpanels"></div>
     </div>
     <div class="initial-slots">
       <slot name="title"></slot>
@@ -318,6 +324,8 @@ class ATabset extends HTMLElement {
     </div>
     `;
   }
+
+  // Lifecycle
 
   constructor() {
     super();
@@ -370,6 +378,8 @@ class ATabset extends HTMLElement {
     this.#tabPane.addEventListener('keydown', this.#onKeyDown.bind(this));
   }
 
+  // Private Methods
+
   /**
    * Processes the initial title and content slots to create the tab structure.
    * @private
@@ -382,6 +392,7 @@ class ATabset extends HTMLElement {
       const newSlotName = `title-${index}`;
       title.slot = newSlotName;
       const li = document.createElement('li');
+      li.id = newSlotName;
       li.dataset.index = index + 1;
       li.setAttribute('role', 'tab');
       li.setAttribute('tabindex', -1);
@@ -396,6 +407,7 @@ class ATabset extends HTMLElement {
       content.slot = newSlotName;
       const section = document.createElement('section');
       section.setAttribute('role', 'tabpanel');
+      section.setAttribute('aria-labelledby', `title-${index+1}`);
       const newSlot = document.createElement('slot');
       newSlot.name = newSlotName;
       section.appendChild(newSlot);

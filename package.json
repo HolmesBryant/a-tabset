@@ -5,7 +5,7 @@
   "type": "module",
   "main": "a-tabset.js",
   "scripts": {
-    "dev": "browser-sync start --server --files \"src/*.*, index.html\"",
+    "dev": "vite",
     "test": "tests/tests.js",
     "build": "rollup -c"
   },
@@ -18,7 +18,7 @@
   ],
   "devDependencies": {
     "@rollup/plugin-terser": "^0.4.4",
-    "browser-sync": "^3.0.3",
-    "rollup": "^4.30.1"
+    "rollup": "^4.30.1",
+    "vite": "^6.4.1"
   }
 }

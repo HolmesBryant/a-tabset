@@ -18,11 +18,12 @@
     --bg1-color: rgb(20, 20, 20);
 		--bg2-color: rgb(40,40,40);
 		--bg3-color: rgb(60, 60, 60);
-		--bg4-color:  gainsboro;
-		--border-color: dimgray;
+		--bg4-color:  darkslategray;
+		--border-color: hsl(26.25, 12.698%, 60%);
+		--input-color: lightgray;
 		--text-color: snow;
 		--accent-color: hsl(26.25, 12.698%, 60%);
-		--accent-text: teal;
+		--accent-text: hsl(26.25, 12.698%, 10%);
 	}
 }
 
@@ -49,7 +50,7 @@ body {
   letter-spacing: .1rem;
   line-height: 1.5rem;
   margin: auto;
-	max-width: 1024px;
+	max-width: 1920px;
 	padding: var(--pad);
 }
 
@@ -76,7 +77,7 @@ body {
 	input,
 	select,
 	textarea
-	{ background: var(--bg4-color); }
+	{ background: var(--input-color) }
 
 	hr,
 	button.primary,
@@ -116,6 +117,11 @@ body {
   textarea,
   .card
   { border-radius: var(--border-radius) }
+
+  details[open] summary {
+  	border-bottom-left-radius: 0;
+  	border-bottom-right-radius: 0;
+  }
 
   pre,
   code
@@ -219,6 +225,10 @@ body {
 	details#readme[open] summary {
 		position: sticky;
 		top: 0;
+	}
+
+	details > .content {
+		padding: var(--pad);
 	}
 
 	div
@@ -338,6 +348,10 @@ body {
 		row-gap: 1rem;
 	}
 
+	.flex > * {
+		box-sizing: border-box;
+	}
+
 	.flex1
 	{ flex: 1; }
 
@@ -347,8 +361,14 @@ body {
 	.flex100
 	{ flex-basis: 100%; }
 
+	.flex60
+	{ flex-basis: 59.7%; }
+
 	.flex50
 	{ flex-basis: 49.7%; }
+
+	.flex40
+	{ flex-basis: 39.7%; }
 
 	.flex30
 	{ flex-basis: 29.7%; }
@@ -420,9 +440,6 @@ body {
 	.stretch
 	{ align-items: stretch; }
 
-	.stretch > * {
-		flex: 1;
-	}
 
 	.space-between
 	{ justify-content: space-between; }

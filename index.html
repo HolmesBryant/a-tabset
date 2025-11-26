@@ -5,12 +5,19 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>A Tabset Web Component</title>
 	<script type="module" src="src/a-tabset.js"></script>
-
-	<script type="module" src="xtra/a-bind.min.js"></script>
+	<script type="module" src="xtra/a-bind.min.js">
+		import ABind from './xtra/a-bind.min.js';
+		import toHex from './xtra/color-conversion.js';
+	</script>
 
 	<link rel="stylesheet" href="xtra/styles.css">
-
-	<!-- <link rel="stylesheet" href="dist/a-tabset.css"> -->
+	<style>
+		@media (min-width: 640px) {
+			#tabs-demo {
+				flex-basis: unset;
+			}
+		}
+	</style>
 </head>
 <body>
 	<!-- <header>
@@ -25,106 +32,174 @@
 		</details>
 	</header> -->
 
-	<section id="demo">
-		<h2>Demo</h2>
+	<h2>Demo</h2>
 
-		<form onsubmit="return false" class="flex stretch">
-			<fieldset class="flex center">
-			<legend>Attributes</legend>
+	<section id="demo" class="flex center">
+		<form
+			class="flex top center"
+			onsubmit="return false">
+			<details open>
+			<summary>Attributes</summary>
+				<div class="content">
+					<div class="flex column gap0">
+					<label for="demo-active">active</label>
+						<a-bind
+							model="a-tabset"
+							property="active">
+							<input
+								id="demo-active"
+								type="number"
+								step="1"
+								min="1"
+								max="3"
+								onfocus="this.select()"
+								onchange="this.select()">
+						</a-bind>
+					</div>
 
-				<div class="flex column gap0">
-				<label for="demo-active">active</label>
-					<a-bind
-						model="a-tabset"
-						property="active">
-						<input
-							id="demo-active"
-							type="number"
-							step="1"
-							min="1"
-							max="3"
-							onfocus="this.select()">
-					</a-bind>
-				</div>
+					<div class="flex column gap0">
+					<label for="demo-align">align</label>
+						<a-bind
+							model="a-tabset"
+							property="align">
+							<select
+								id="demo-align">
+								<option value="row">
+									row (default)
+								</option>
+								<option>row-reverse</option>
+								<option>column</option>
+								<option>column-reverse</option>
+							</select>
+						</a-bind>
+					</div>
 
-				<div class="flex column gap0">
-				<label for="demo-align">align</label>
+					<div class="flex column gap0">
+					<label for="demo-justify">justify</label>
+						<a-bind
+							model="a-tabset"
+							property="justify">
+							<select
+								id="demo-justify"
+								class="flex1">
+								<option value="start">start</option>
+								<option>center</option>
+								<option>end</option>
+								<option value="stretch">stretch (default)</option>
+								<option>space-around</option>
+								<option>space-between</option>
+							</select>
+						</a-bind>
+					</div>
+				</div><!-- /content -->
+			</details>
 
-					<a-bind
-						model="a-tabset"
-						property="align">
-						<select
-							id="demo-align">
-							<option value="row">
-								row (default)
-							</option>
-							<option>row-reverse</option>
-							<option>column</option>
-							<option>column-reverse</option>
-						</select>
-					</a-bind>
-				</div>
+			<details open>
+			<summary>CSS Properties</summary>
+				<div class="content flex space-around">
+					<div class="colors">
+						<div>
+							<a-bind
+								model="#tabs-demo"
+								property="--bg1-color">
+							<input type="color" id="demo-bg1-color">
+						</a-bind>
+							<label for="demo-bg1-color">--bg1-color</label>
+						</div>
 
-				<div class="flex column gap0">
-				<label for="demo-justify">justify</label>
+						<div>
+							<input type="color" id="demo-bg2-color">
+							<label for="demo-bg2-color">--bg2-color</label>
+						</div>
 
-					<a-bind
-						model="a-tabset"
-						property="justify">
-						<select
-							id="demo-justify"
-							class="flex1">
-							<option value="start">start</option>
-							<option>center</option>
-							<option>end</option>
-							<option value="stretch">stretch (default)</option>
-							<option>space-around</option>
-							<option>space-between</option>
-						</select>
-					</a-bind>
-				</div>
-			</fieldset>
+						<div>
+							<input type="color" id="demo-bg3-color">
+							<label for="demo-bg3-color">--bg3-color</label>
+						</div>
 
-			<fieldset class="flex">
-			<legend>CSS Properties</legend>
-				some css properties
-			</fieldset>
+						<div>
+							<input type="color" id="demo-bg4-color">
+							<label for="demo-bg4-color">--bg4-color</label>
+						</div>
+
+						<div>
+							<input type="color" id="demo-border-color">
+							<label for="demo-border-color">--border-color</label>
+						</div>
+
+						<div>
+							<input type="color" id="demo-text-color">
+							<label for="demo-text-color">--text-color</label>
+						</div>
+					</div><!-- /colors -->
+
+					<div class="other">
+						<div class="flex column gap0">
+							<label for="demo-tab-radius">--tab-radius</label>
+							<input id="demo-tab-radius" list="demo-tab-radius-list">
+							<datalist id="demo-tab-radius-list">
+								<option>5px</option>
+								<option>2rem</option>
+								<option>5px 2rem</option>
+								<option>10% 0</option>
+							</datalist>
+						</div>
+
+
+						<div class="flex column gap0">
+							<label for="demo-content-radius">--content-radius</label>
+							<input id="demo-content-radius" list="demo-content-radius-list">
+							<datalist id="demo-content-radius-list">
+								<option>5px</option>
+								<option>2rem</option>
+								<option>5px 2rem</option>
+								<option>10% 0</option>
+							</datalist>
+						</div>
+
+						<div class="flex column gap0">
+							<label for="demo-content-padding">--content-padding</label>
+							<input id="demo-content-padding">
+						</div>
+
+						<div class="flex column gap0">
+							<label for="demo-transition">--transition</label>
+							<input id="demo-transition">
+						</div>
+					</div><!-- /other -->
+				</div><!-- /content -->
+			</details>
 		</form>
 
-		<p></p>
+		<a-tabset
+			class="flex480"
+			id="tabs-demo">
+			<strong slot="title">Tab One</strong>
+			<div slot="content">
+				<h3>Tab One</h3>
+				<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+				<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+				<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+			</div>
 
-		<div id="demo-result">
-			<a-tabset
-				style="height:80vh"
-				justify="stretch"
-				id="tabs-demo">
-				<strong slot="title">Tab One</strong>
-				<div slot="content">
-					<h3>Tab One</h3>
-					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-				</div>
+			<strong slot="title">Tab Two</strong>
+			<div slot="content">
+				<h3>Tab Two</h3>
+				<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+			</div>
 
-				<strong slot="title">Tab Two</strong>
-				<div slot="content">
-					<h3>Tab Two</h3>
-					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-				</div>
+			<strong slot="title">Tab Three</strong>
+			<div slot="content">
+				<h3>Tab Three</h3>
+				<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+				<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+			</div>
 
-				<strong slot="title">Tab Three</strong>
-				<div slot="content">
-					<h3>Tab Three</h3>
-					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-					<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-				</div>
-
-				<strong slot="title">Remote Content</strong>
-				<div
-					slot="content"
-					src="/xtra/remote.html">Loading...</div>
-			</a-tabset>
-		</div>
+			<strong slot="title">Remote Content</strong>
+			<div
+				slot="content"
+				src="/xtra/remote.html">Loading...</div>
+		</a-tabset>
 	</section>
 
 	<section id="examples">
