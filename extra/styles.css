@@ -1,13 +1,12 @@
 :root {
-	--bg1-color: hsl(45, 40%, 98.039%);
-	--bg2-color: hsl(40, 23.077%, 94.902%);
-	--bg3-color: hsl(40, 17.647%, 90%);
-	--bg4-color: hsl(38.182, 15.068%, 85.686%);
-	--accent-color: hsl(26.25, 12.698%, 75.294%);
-	--accent-text: lightseagreen;
-	--border-color: hsl(40, 17.647%, 83.333%);
-	--border-radius: .5rem;
-	--text-color: hsl(36, 8.8757%, 33.137%);
+	--bg1-color: snow;
+	--bg2-color: linen;
+	--bg3-color: floralwhite;
+	--bg4-color:  white;
+	--accent-color: orange;
+	--accent-text: rgb(40,40,40);
+	--border-color: silver;
+	--text-color: dimgray;
 	--min: 35px;
 	--pad: .5rem;
 	--gap:  .25rem;
@@ -18,12 +17,9 @@
     --bg1-color: rgb(20, 20, 20);
 		--bg2-color: rgb(40,40,40);
 		--bg3-color: rgb(60, 60, 60);
-		--bg4-color:  darkslategray;
-		--border-color: hsl(26.25, 12.698%, 60%);
-		--input-color: lightgray;
+		--bg4-color:  gainsboro;
+		--border-color: dimgray;
 		--text-color: snow;
-		--accent-color: hsl(26.25, 12.698%, 60%);
-		--accent-text: hsl(26.25, 12.698%, 10%);
 	}
 }
 
@@ -70,20 +66,16 @@ body {
   { background: var(--bg2-color) }
 
 	button,
-	.button,
 	.card
 	{ background: var(--bg3-color) }
 
 	input,
 	select,
 	textarea
-	{ background: var(--input-color) }
+	{ background: var(--bg4-color); }
 
 	hr,
 	button.primary,
-	.button.primary
-	{ background: var(--accent-color); }
-
   button:hover,
   summary:hover,
   details[open] > summary,
@@ -110,36 +102,29 @@ body {
   article,
   button,
   details,
+  fieldset,
   input,
   section,
   select,
   summary,
   textarea,
   .card
-  { border-radius: var(--border-radius) }
+  { border-radius: .25rem; }
 
-  details[open] summary {
+  details[open] > summary {
   	border-bottom-left-radius: 0;
   	border-bottom-right-radius: 0;
   }
 
-  pre,
-  code
-  { border-radius: 5px; }
-
-  .nofrills {
-  	border: none;
-  	border-radius: 0;
-  }
+  .nofrills
+  { border: none }
 
   [contenteditable]:hover
   { border-color: var(--accent-color); }
 
 /**** Text ****/
-	a,
-	pre,
-	code
-	{ color: var(--accent-text) }
+	a
+	{ color: var(--accent-color) }
 
 	button
 	{ color: var(--text-color) }
@@ -156,7 +141,6 @@ body {
 	textarea
 	{ font-size: 1rem; }
 
-	a,
 	button,
 	label,
 	select,
@@ -164,25 +148,16 @@ body {
 	{ font-weight: bold; }
 
 	summary {
-		font-size: large;
+		font-size: x-large;
 		font-weight: bold;
 	}
 
-	pre,
 	code
-	{ font-family: "Courier New", ui-monospace; }
-
+	{ font-family: courier, monospace; }
 
 	.nofrills {
 		font-size: 1rem;
 	}
-
-	a:hover,
-	a:focus
-	{ text-decoration: none; }
-
-	a:active
-	{ text-shadow: -2px -2px 2px dimgray; }
 
 /**** Cursor ****/
 	button,
@@ -212,7 +187,7 @@ body {
 	{ padding: .5rem; }
 
 	code
-	{ padding: 0.2rem 0.4rem; }
+	{ padding:  0 var(--pad); }
 
 	details#readme
 	{ overflow: auto; }
@@ -222,13 +197,10 @@ body {
 		max-height: 80vh;
 	}
 
-	details#readme[open] summary {
+	details[open] > summary {
+		margin-bottom: 1rem;
 		position: sticky;
 		top: 0;
-	}
-
-	details > .content {
-		padding: var(--pad);
 	}
 
 	div
@@ -238,10 +210,7 @@ body {
 	{ margin-left: 1rem; }
 
 	header
-	{
-		min-height: 75px;
-		margin-bottom: 1rem;
-	}
+	{ min-height: 75px; }
 
 	hr
 	{ height: 1px; }
@@ -282,9 +251,8 @@ body {
 	}
 
 	pre {
-		padding: var(--pad);
+		margin: 0;
 		min-height: var(--min);
-	  overflow-x: auto;
 	}
 
 	section {
@@ -315,7 +283,6 @@ body {
 
 	.card {
 		min-height: 85px;
-		overflow: auto;
 		padding:  var(--pad);
 	}
 
@@ -342,14 +309,9 @@ body {
 
 	.flex {
 		align-items: center;
+		column-gap: var(--gap);
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--gap);
-		row-gap: 1rem;
-	}
-
-	.flex > * {
-		box-sizing: border-box;
 	}
 
 	.flex1
@@ -361,50 +323,25 @@ body {
 	.flex100
 	{ flex-basis: 100%; }
 
-	.flex60
-	{ flex-basis: 59.7%; }
-
 	.flex50
-	{ flex-basis: 49.7%; }
-
-	.flex40
-	{ flex-basis: 39.7%; }
+	{ flex-basis: 50%; }
 
 	.flex30
-	{ flex-basis: 29.7%; }
+	{ flex-basis: 30%; }
 
 	.flex25
-	{ flex-basis: 24.7%; }
+	{ flex-basis: 25%; }
 
 	.flex20
-	{ flex-basis: 19.7%; }
+	{ flex-basis: 20%; }
 
 	.flex16
-	{ flex-basis: 15.7%; }
-
-	.flex240
-	{ flex-basis: 240px; }
-
-	.flex360
-	{ flex-basis: 360px; }
-
-	.flex480
-	{ flex-basis: 480px; }
-
-	.flex520
-	{ flex-basis: 520px; }
-
-	.flex640
-	{ flex-basis: 640px; }
-
-	.flex800
-	{ flex-basis: 800px; }
+	{ flex-basis: 16%; }
 
 	.column
 	{ flex-direction: column; }
 
-	.row
-	{ flex-direction: row; }
+	.row { flex-direction: row; }
 
 	.row-reverse
 	{ flex-direction: row-reverse; }
@@ -439,7 +376,6 @@ body {
 
 	.stretch
 	{ align-items: stretch; }
-
 
 	.space-between
 	{ justify-content: space-between; }

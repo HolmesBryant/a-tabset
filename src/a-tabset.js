@@ -1,351 +1,333 @@
 /**
- * @file A custom HTML element that creates a tabbed interface.
+ * @element a-tabset
  * @author Holmes Bryant <https://github.com/HolmesBryant>
- * @version 3.0
- * @license MIT
+ * @license GPL-3.0
+ * @version 3.0.0
  */
 
 /**
- * A custom HTML element that renders a set of tabs and content panels.
+ *  A custom HTML element that renders a tabset.
+ *  Implements "Stacked" layout for consistent height.
+ *  Supports external height constraints with internal scrolling.
+ *  Fully Accessible Keyboard Navigation (Arrows, Home, End).
  *
  * @class ATabset
  * @extends {HTMLElement}
  *
- * @property {number} active - The index of the currently active tab (1-based).
- * @property {'row'|'row-reverse'|'column'|'column-reverse'} align - The alignment of the tabs relative to the content. Defaults to 'row'.
- * @property {'stretch'|'start'|'center'|'end'|'space-between'|'space-around'} justify - The justification of the tabs within the tab bar. Defaults to 'stretch'.
- * @property {boolean} sanitize - Whether to sanitize dynamically loaded HTML content. Defaults to false.
+ * @attr {number} active - The index of the currently active tab (1-based).
+ * @attr {"row"|"column"|"row-reverse"|"column-reverse"} align - Controls the layout orientation of the tabs relative to the content.
+ * @attr {"start"|"center"|"end"|"space-between"|"space-around"|"stretch"} justify - Controls the alignment/spacing of the tab buttons within the track.
+ * @attr {boolean} sanitize - Whether to sanitize HTML content fetched via lazy loading (default: false).
+ * @attr {string} dompurify - Custom URL to load DOMPurify from (default: jsdelivr CDN).
  *
- * @cssprop [--bg1-color=hsl(45, 40%, 98.039%)] - Background color for active tabs and content.
- * @cssprop [--bg2-color=hsl(40, 23.077%, 94.902%)] - Background color for the tab bar.
- * @cssprop [--bg3-color=hsl(40, 17.647%, 90%)] - Background color for inactive tabs.
- * @cssprop [--bg4-color=hsl(38.182, 15.068%, 85.686%)] - Hover background color for tabs.
- * @cssprop [--border-color=hsl(40, 17.647%, 83.333%)] - Border color for the component.
- * @cssprop [--text-color=hsl(36, 8.8757%, 33.137%)] - Text color for the component.
- * @cssprop [--tab-radius=5px] - Border radius for the tabs.
- * @cssprop [--content-radius=20% 0] - Border radius for the content pane.
- * @cssprop [--tab-padding=.25rem] - Padding for the tabs.
- * @cssprop [--content-padding=5% 1rem 1rem 5%] - Padding for the content pane.
- * @cssprop [--transition=all .25s] - CSS transition for various properties.
- *
- * @slot title - Holds the elements to be used as tab titles.
- * @slot content - Holds the elements to be used as tab content panels.
- *
- * @example
- * <a-tabset active="2" align="column">
- *   <h2 slot="title">Tab 1</h2>
- *   <div slot="content">Content for the first tab.</div>
- *   <h2 slot="title">Tab 2</h2>
- *   <div slot="content">Content for the second tab.</div>
- * </a-tabset>
+ * @slot title - Slot for tab buttons (headers).
+ * @slot content - Slot for tab panels (bodies).
  */
-class ATabset extends HTMLElement {
-  // Attributes
+export default class ATabset extends HTMLElement {
+  // --- Attributes ---
 
-  /** @private @type {number} */
+  /**
+   * Internal state for the active tab index.
+   * @private
+   * @type {number}
+   */
   #active = 1;
 
-  /** @private @type {string} */
-  #align = "row";
-
-  /** @private @type {string} */
-  #justify = "stretch";
-
-  /** @private @type {boolean} */
-  #sanitize = false;
-
-  // Private Properties
-
-  /** @private @type {NodeListOf<HTMLElement>} */
-  #tabs;
-
-  /** @private @type {HTMLElement} */
-  #tabPane;
-
-  /** @private @type {HTMLElement} */
-  #contentPane;
-
-  /** @private @static @type {Promise<DOMPurify>} */
-  static #domPurifyPromise;
-
-  // Public Properties
-
-  css = {
-    bg1Color: function() { getComputedStyle(this).getPropertyValue('--bg1-color')}
-  }
-
   /**
-   * The URL to load the DOMPurify library from.
+   * Internal state for layout alignment.
+   * @private
    * @type {string}
    */
-  static domPurifyUrl = "https://cdn.jsdelivr.net/npm/dompurify@3.1.5/dist/purify.es.mjs";
+  #align = "row";
 
   /**
-   * An array of attribute names to observe for changes.
-   * @type {string[]}
+   * Internal state for tab justification.
+   * @private
+   * @type {string}
    */
-  static observedAttributes = ['active', 'align', 'justify', 'sanitize'];
+  #justify = "start";
 
   /**
-   * The HTML template for the component's shadow DOM.
+   * Internal state for HTML sanitization flag.
+   * @private
+   * @type {boolean}
+   */
+  #sanitize = false;
+
+
+  // --- Private ---
+
+  /**
+   * Controller to manage event listener cleanup.
+   * @private
+   * @type {AbortController}
+   */
+  #abortController;
+
+  /**
+   * Cache of slotted title elements.
+   * @private
+   * @type {HTMLElement[]}
+   */
+  #titleEls = [];
+
+  /**
+   * Cache of slotted content elements.
+   * @private
+   * @type {HTMLElement[]}
+   */
+  #contentEls = [];
+
+
+  // Dependencies
+
+  /**
+   * Promise that resolves when DOMPurify is loaded.
+   * @private
+   * @static
+   * @type {Promise<any>}
+   */
+  static #domPurifyPromise;
+
+  /**
+   * The URL used to fetch DOMPurify for sanitization.
+   * @private
+   * @static
+   * @type {string}
+   */
+  static #domPurifyUrl = "https://cdn.jsdelivr.net/npm/dompurify@3.1.5/dist/purify.es.mjs";
+
+  // Public Static
+
+  /**
+   * attributes to observe for the `attributeChangedCallback`.
+   * @returns {string[]}
+   */
+  static observedAttributes = [
+    'active',
+    'align',
+    'justify',
+    'sanitize',
+    'dompurify'
+  ];
+
+  /**
+   * The Shadow DOM template.
    * @type {HTMLTemplateElement}
    */
   static template = document.createElement('template');
+
+  /**
+   * Static initialization block to populate the template.
+   */
   static {
     this.template.innerHTML = `
     <style>
       :host {
-        --bg1-color: hsl(45, 40%, 98.039%);
-        --bg2-color: hsl(40, 23.077%, 94.902%);
-        --bg3-color: hsl(40, 17.647%, 90%);
-        --bg4-color: hsl(38.182, 15.068%, 85.686%);
-        --border-color: hsl(40, 17.647%, 83.333%);
-        --text-color: hsl(36, 8.8757%, 33.137%);
-        --tab-radius: 5px;
-        --content-radius: 0 0 10px 10px;
-        --tab-padding: .25rem;
-        --content-padding: 1rem;
-        --transition: all .25s;
+        --atabset-bg1-color: hsl(40, 23%, 95%);
+        --atabset-bg2-color: hsl(40, 17%, 90%);
+        --atabset-bg3-color: hsl(38, 15%, 86%);
+        --atabset-border-color: hsl(38, 15%, 86%);
+        --atabset-accent-color: dodgerblue;
+        --atabset-accent-text: white;
+        --atabset-text-color: hsl(36, 9%, 20%);
+        --atabset-tab-padding: .5rem 1rem;
+        --atabset-content-padding: 1rem;
+        --atabset-tab-radius: 5px 5px 0 0;
+        --atabset-content-radius: 0 0 10px 10px;
+        --atabset-transition: all .25s;
 
         display: block;
         height: 100%;
         overflow: hidden;
+        color: var(--atabset-text-color);
+        font-family: system-ui, sans-serif;
+        box-sizing: border-box;
       }
 
-      @media (prefers-color-scheme: dark) {
-        :host {
-          --bg1-color: rgb(20, 20, 20);
-          --bg2-color: rgb(40,40,40);
-          --bg3-color: rgb(60, 60, 60);
-          --bg4-color:  rgb(80, 80, 80);
-          --border-color: dimgray;
-          --text-color: snow;
-        }
+      *, *::before, *::after {
+        box-sizing: border-box;
       }
-
-        /*---------------*/
-       /**** Borders ****/
-      /*---------------*/
-
-      #tabs li {
-        border-style: solid;
-        border-color: var(--border-color);
-        border-radius: var(--tab-radius);
-      }
-
-      :host(:not([align])) #tabs li,
-      :host([align="row"]) #tabs li {
-        border-width: 1px 1px 0 1px;
-        border-bottom-right-radius: 0;
-        border-bottom-left-radius: 0;
-      }
-
-      :host([align="row-reverse"]) #tabs li {
-        border-width: 0 1px 1px 1px;
-        border-top-right-radius: 0;
-        border-top-left-radius: 0;
-      }
-
-      :host([align="column"]) #tabs li {
-        border-width: 1px 0 1px 1px;
-        border-top-right-radius: 0;
-        border-bottom-right-radius: 0;
-      }
-
-      :host([align="column-reverse"]) #tabs li {
-        border-width: 1px 1px 1px 0;
-        border-top-left-radius: 0;
-        border-bottom-left-radius: 0;
-      }
-
-      #content-pane {
-        border: 1px solid var(--border-color);
-        border-radius: var(--content-radius);
-      }
-
-        /*-------------------*/
-       /**** Backgrounds ****/
-      /*-------------------*/
-
-      #tabs
-      { background: var(--bg2-color); }
-
-      #tabs li
-      { background: var(--bg3-color); }
-
-      #tabs li[active],
-      #content-pane > section[active]
-      { background: var(--bg4-color) }
-
-      #tabs li:not([active]):hover
-      { background: var(--accent-color) }
-
-        /*------------*/
-       /**** Text ****/
-      /*------------*/
-
-
-        /*------------*/
-       /**** Misc ****/
-      /*------------*/
-
-      .initial-slots { display: none; }
 
       #wrapper {
         display: flex;
-        flex: 1;
-        height: inherit;
-        min-height: 0;
+        flex-direction: column;
+        height: 100%;
+        width: 100%;
       }
 
-      #tabs {
+      #tab-track {
         display: flex;
         flex-shrink: 0;
+        flex-wrap: nowrap;
+        background: var(--atabset-bg1-color);
         list-style: none;
         margin: 0;
         padding: 0;
-        position: sticky;
-        top: 0;
+        overflow-x: auto;
+        user-select: none;
+        scrollbar-width: none;
+        border-bottom: 1px solid var(--atabset-border-color);
+        z-index: 10;
+
+        /* Default Alignment */
+        justify-content: flex-start;
+      }
+
+      #tab-track::-webkit-scrollbar { display: none; }
+
+      /* -- Slotted Titles (Tab Buttons) -- */
+      ::slotted([slot="title"]) {
+        align-items: center;
+        background: var(--atabset-bg2-color);
+        border: 1px solid var(--atabset-border-color);
+        border-bottom: none;
+        border-radius: var(--atabset-tab-radius);
+        cursor: pointer;
+        display: inline-flex;
+        font-weight: normal;
+        justify-content: center;
+        margin-right: -1px;
+        opacity: 0.7;
+        outline: none;
+        padding: var(--atabset-tab-padding);
+        position: relative;
+        top: 1px;
+        transition: var(----atabset-transition);
+        white-space: nowrap;
+      }
+
+      ::slotted([slot="title"]:focus-visible) {
+        outline: 2px solid var(--atabset-accent-color);
+        outline-offset: -2px;
+        z-index: 5;
+      }
+
+      ::slotted([slot="title"]:active),
+      ::slotted([slot="title"]:hover) {
+        opacity: 1;
+        background: var(--atabset-accent-color);
+        color: var(--atabset-accent-text);
         z-index: 1;
       }
 
-      #tabs li {
-        align-items: center;
-        box-sizing: border-box;
-        cursor: pointer;
-        display: flex;
-        justify-content: center;
-        padding: var(--tab-padding);
-        transition: var(--transition);
+      ::slotted([slot="title"][aria-selected="true"]) {
+        opacity: 1;
+        background: var(--atabset-bg3-color);
+        font-weight: bold;
+        border-top: 2px solid var(--atabset-accent-color);
+        z-index: 2;
       }
 
-      #content-pane {
+      /* -- Content Track (Body) -- */
+      #content-track {
+        background: var(--atabset-bg3-color);
+        border: 1px solid var(--atabset-border-color);
+        border-top: none;
+        border-radius: var(--atabset-content-radius);
         display: grid;
-        flex-grow: 1;
-        position: relative;
+        flex: 1;
+        grid-template-areas: "stack";
         overflow-x: hidden;
         overflow-y: auto;
-        z-index: 0;
+        position: relative;
       }
 
-       #content-pane > section {
-        box-sizing: border-box;
-        grid-area: 1 / 1;
-        padding: var(--content-padding);
-        opacity: 0;
+      /* -- Slotted Panels -- */
+      ::slotted([slot="content"]) {
+        grid-area: stack;
         visibility: hidden;
-        transition: var(--transition);
+        opacity: 0;
+        pointer-events: none;
+        padding: var(--atabset-content-padding);
+        width: 100%;
+        transition: var(--atabset-transition);
       }
 
-      #content-pane > section[active] {
+      ::slotted([slot="content"][aria-hidden="false"]) {
         visibility: visible;
         opacity: 1;
+        pointer-events: auto;
         z-index: 1;
       }
 
-      /**** Rows ****/
+      /* --- ALIGNMENT MODIFIERS --- */
 
-      :host(:not([align])) #wrapper,
-      :host([align="row"]) #wrapper
-      { flex-direction: column; }
+      :host([align="column"]) #wrapper { flex-direction: row; }
 
-      :host(:not([align])) #tabs li,
-      :host([align="row"]) #tabs li
-      { margin-right: -1px; }
-
-      :host(:not([align])) #tabs li[active],
-      :host([align="row"]) #tabs li[active]
-      { margin-bottom: -1px; }
-
-      :host([align="row-reverse"]) #wrapper
-      { flex-direction: column-reverse; }
-
-      :host([align="row-reverse"]) #tabs li
-      { margin-right: -1px; }
-
-      :host([align="row-reverse"]) #tabs li[active]
-      { margin-top: -1px; }
-
-      :host([align="row-reverse"]) #tabs {
-        top: auto;
-        bottom: 0;
+      :host([align="column"]) #tab-track {
+        flex-direction: column;
+        width: auto;
+        min-width: 150px;
+        border-bottom: none;
+        border-right: 1px solid var(--atabset-border-color);
       }
 
-      /**** Columns ****/
-
-      :host([align="column"]) #wrapper
-      { flex-direction: row; }
-
-      :host([align="column"]) #tabs
-      { flex-direction: column; }
-
-      :host([align="column"]) #tabs li
-      { margin-bottom: -1px; }
-
-      :host([align="column"]) #tabs li[active]
-      { margin-right: -1px; }
-
-      :host([align="column-reverse"]) #wrapper
-      { flex-direction: row-reverse; }
-
-      :host([align="column-reverse"]) #tabs
-      { flex-direction: column; }
-
-      :host([align="column-reverse"]) #tabs li {
+      :host([align="column"]) ::slotted([slot="title"]) {
+        border-bottom: 1px solid var(--atabset-border-color);
+        border-right: none;
+        margin-right: 0;
         margin-bottom: -1px;
-        margin-left: -1px;
+        left: 1px;
+        top: 0;
       }
 
-      /**** Justify ****/
+      :host([align="column"]) ::slotted([slot="title"][aria-selected="true"]) {
+        border-top: 1px solid var(--atabset-border-color);
+        border-left: 2px solid var(--atabset-accent-color);
+      }
 
-      :host([justify="center"]) #tabs
-      { justify-content: center; }
+      :host([align="row-reverse"]) #wrapper { flex-direction: column-reverse; }
+      :host([align="row-reverse"]) #tab-track { border-bottom: none; border-top: 1px solid var(--atabset-border-color); }
+      :host([align="row-reverse"]) ::slotted([slot="title"]) { border-bottom: 1px solid var(--atabset-border-color); border-top: none; top: -1px; }
+      :host([align="row-reverse"]) ::slotted([slot="title"][aria-selected="true"]) { border-bottom: 2px solid var(--atabset-accent-color); }
 
-      :host([justify="end"]) #tabs
-      { justify-content: flex-end; }
+      :host([align="column-reverse"]) #wrapper { flex-direction: row-reverse; }
+      :host([align="column-reverse"]) #tab-track { flex-direction: column; min-width: 150px; border-bottom: none; border-left: 1px solid var(--atabset-border-color); }
+      :host([align="column-reverse"]) ::slotted([slot="title"]) { border-bottom: 1px solid var(--atabset-border-color); border-left: none; margin-bottom: -1px; right: 1px; top: 0; }
+      :host([align="column-reverse"]) ::slotted([slot="title"][aria-selected="true"]) { border-top: 1px solid var(--atabset-border-color); border-right: 2px solid var(--atabset-accent-color); }
 
-      :host([justify="stretch"]) #tabs li
-      { flex-grow: 1; }
+      /* --- JUSTIFY MODIFIERS --- */
 
-      :host([justify="space-between"]) #tabs
-      { justify-content: space-between; }
-
-      :host([justify="space-around"]) #tabs
-      { justify-content: space-around; }
+      :host([justify="stretch"]) ::slotted([slot="title"]) { flex: 1; }
+      :host([justify="center"]) #tab-track { justify-content: center; }
+      :host([justify="end"]) #tab-track { justify-content: flex-end; }
+      :host([justify="space-between"]) #tab-track { justify-content: space-between; }
+      :host([justify="space-around"]) #tab-track { justify-content: space-around; }
     </style>
 
-    <div id="wrapper" part="wrapper">
-      <menu id="tabs" role="tablist" part="tablist"></menu>
-      <div id="content-pane" role="tabpanels" part="tabpanels"></div>
-    </div>
-    <div class="initial-slots">
-      <slot name="title"></slot>
-      <slot name="content"></slot>
+    <div id="wrapper">
+      <div id="tab-track" role="tablist">
+        <slot name="title"></slot>
+      </div>
+      <div id="content-track">
+        <slot name="content"></slot>
+      </div>
     </div>
     `;
   }
 
-  // Lifecycle
-
+  /**
+   * Initializes the web component and attaches the shadow DOM.
+   */
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
   }
 
   /**
-   * Called when an observed attribute has been added, removed, or changed.
-   * @param {string} attr - The name of the attribute.
-   * @param {string|null} oldval - The old value of the attribute.
+   * Called when one of the observed attributes changes.
+   * @param {string} attr - The name of the attribute that changed.
+   * @param {string|null} oldval - The previous value of the attribute.
    * @param {string|null} newval - The new value of the attribute.
-   * @private
    */
   attributeChangedCallback(attr, oldval, newval) {
     if (oldval === newval) return;
     switch (attr) {
       case 'active':
-        newval = +newval;
+        newval = parseInt(newval) || 1;
         this.#active = newval;
-        this.#updateActive(oldval, newval);
+        this.#updateActive();
         break;
       case 'align':
         this.#align = newval;
@@ -354,81 +336,113 @@ class ATabset extends HTMLElement {
         this.#justify = newval;
         break;
       case 'sanitize':
-        newval = newval !== false && newval !== 'false';
+        newval = newval !== 'false';
         this.#sanitize = newval;
+        break;
+      case 'dompurify':
+        if (newval && newval !== ATabset.#domPurifyUrl) {
+          ATabset.#domPurifyUrl = newval;
+          // Clear the cache so the next fetch uses the new URL
+          ATabset.#domPurifyPromise = null;
+        }
+        break;
     }
 
-    if (window.abind) abind.update(this, attr, newval);
+    window.abind?.update?.(this, attr, newval);
   }
 
   /**
-   * Called when the element is inserted into a document.
-   * @private
+   * Called when the element is inserted into the DOM.
+   * Sets up event listeners for slots, clicks, and keyboard navigation.
    */
   connectedCallback() {
-    this.shadowRoot.append(ATabset.template.content.cloneNode(true));
-    this.#tabPane = this.shadowRoot.querySelector('#tabs');
-    this.#contentPane = this.shadowRoot.querySelector('#content-pane');
+    if (!this.shadowRoot.querySelector('#wrapper')) {
+      this.shadowRoot.append(ATabset.template.content.cloneNode(true));
+    }
 
-    this.#handleSlots();
-    this.#tabs = this.shadowRoot.querySelectorAll('#tabs li');
-    this.#updateActive(null, this.active);
+    if (!this.#abortController) this.#abortController = new AbortController();
+    const {signal} = this.#abortController;
 
-    this.#tabPane.addEventListener('click', this.#onTabClick.bind(this));
-    this.#tabPane.addEventListener('keydown', this.#onKeyDown.bind(this));
-  }
-
-  // Private Methods
-
-  /**
-   * Processes the initial title and content slots to create the tab structure.
-   * @private
-   */
-  #handleSlots() {
     const titleSlot = this.shadowRoot.querySelector('slot[name="title"]');
     const contentSlot = this.shadowRoot.querySelector('slot[name="content"]');
+    const tabTrack = this.shadowRoot.getElementById('tab-track');
 
-    titleSlot.assignedElements().forEach((title, index) => {
-      const newSlotName = `title-${index}`;
-      title.slot = newSlotName;
-      const li = document.createElement('li');
-      li.id = newSlotName;
-      li.dataset.index = index + 1;
-      li.setAttribute('role', 'tab');
-      li.setAttribute('tabindex', -1);
-      const newSlot = document.createElement('slot');
-      newSlot.name = newSlotName;
-      li.appendChild(newSlot);
-      this.#tabPane.appendChild(li);
-    });
+    titleSlot.addEventListener('slotchange', () => this.#onSlotChange(titleSlot, contentSlot), {signal: signal});
+    contentSlot.addEventListener('slotchange', () => this.#onSlotChange(titleSlot, contentSlot), {signal: signal});
 
-    contentSlot.assignedElements().forEach((content, index) => {
-      const newSlotName = `content-${index}`;
-      content.slot = newSlotName;
-      const section = document.createElement('section');
-      section.setAttribute('role', 'tabpanel');
-      section.setAttribute('aria-labelledby', `title-${index+1}`);
-      const newSlot = document.createElement('slot');
-      newSlot.name = newSlotName;
-      section.appendChild(newSlot);
-      this.#contentPane.appendChild(section);
-    });
+    tabTrack.addEventListener('click', (event) => {
+      const clickedTab = event.composedPath().find(el =>
+        el.nodeType === 1 && el.getAttribute('slot') === 'title'
+      );
+      if (clickedTab) {
+        const index = this.#titleEls.indexOf(clickedTab);
+        if (index > -1) this.active = index + 1;
+      }
+    }, {signal:signal});
+
+    tabTrack.addEventListener('keydown', this.#onKeyDown.bind(this), {signal:signal});
+    this.#onSlotChange(titleSlot, contentSlot);
   }
 
   /**
-   * Handles keyboard navigation for the tabs (arrow keys, Home, End).
-   * @param {KeyboardEvent} event - The keyboard event.
+   * Called when the element is removed from the DOM.
+   * Cleans up event listeners and references.
+   */
+  disconnectedCallback() {
+    if (this.#abortController) {
+      this.#abortController.abort();
+      this.#abortController = null;
+    }
+
+    this.#titleEls = [];
+    this.#contentEls = [];
+  }
+
+  // -- Private Methods --
+
+  /**
+   * Handles `slotchange` events to index tabs and panels.
+   * Assigns ARIA roles and IDs to slotted elements.
    * @private
+   * @param {HTMLSlotElement} titleSlot
+   * @param {HTMLSlotElement} contentSlot
+   */
+  #onSlotChange(titleSlot, contentSlot) {
+    this.#titleEls = titleSlot.assignedElements();
+    this.#contentEls = contentSlot.assignedElements();
+
+    this.#titleEls.forEach((el, index) => {
+      el.setAttribute('role', 'tab');
+      if (!el.id) el.id = `atab-${Math.random().toString(36).slice(2, 9)}`;
+    });
+
+    this.#contentEls.forEach((el, index) => {
+      el.setAttribute('role', 'tabpanel');
+      const associatedTab = this.#titleEls[index];
+      if (associatedTab) {
+        el.setAttribute('aria-labelledby', associatedTab.id);
+      }
+    });
+
+    this.#updateActive();
+  }
+
+  /**
+   * Handles keyboard navigation (Arrows, Home, End) for accessibility.
+   * Moves focus and updates the active tab.
+   * @private
+   * @param {KeyboardEvent} event
    */
   #onKeyDown(event) {
-    if (!this.#tabs || this.#tabs.length === 0) return;
+    if (this.#titleEls.length === 0) return;
 
     const activeIndex = this.active - 1;
     let newIndex = activeIndex;
+    const numTabs = this.#titleEls.length;
 
+    // Determine orientation
     const isVertical = this.align === 'column' || this.align === 'column-reverse';
     const isHorizontal = !isVertical;
-    const numTabs = this.#tabs.length;
 
     if (event.key === 'ArrowRight' && isHorizontal) {
       newIndex = (activeIndex + 1) % numTabs;
@@ -446,148 +460,130 @@ class ATabset extends HTMLElement {
       return;
     }
 
-    event.preventDefault();
-    this.#tabs[newIndex].focus();
-    this.active = newIndex + 1;
-  }
+    event.preventDefault(); // Prevent scroll
+    this.active = newIndex + 1; // Update State
 
-  /**
-   * Handles click events on the tabs to change the active tab.
-   * @param {MouseEvent} event - The click event.
-   * @private
-   */
-  #onTabClick(event) {
-    const path = event.composedPath();
-    const li = path.find(element =>
-      element.parentElement === this.#tabPane && element.hasAttribute('data-index')
-    );
-    if (li) { this.active = li.dataset.index; }
-  }
-
-  /**
-   * Updates the active tab and content panel. Fetches remote content if necessary.
-   * @param {string|null} oldval - The previous active tab index.
-   * @param {string|null} newval - The new active tab index.
-   * @private
-   */
-  async #updateActive(oldval, newval) {
-    oldval = oldval || 1;
-
-    if (!this.#tabs) return;
-
-    const sections = Array.from(this.#contentPane.children);
-    const oldIndex = parseInt(oldval, 10) - 1;
-    const newIndex = parseInt(newval, 10) - 1;
-
-    // Deactivate the old tab and content
-    if (oldIndex >= 0 && this.#tabs[oldIndex]) {
-      this.#tabs[oldIndex].removeAttribute('active');
-      this.#tabs[oldIndex].setAttribute('tabindex', '-1');
-      sections[oldIndex].removeAttribute('active');
+    // Move Focus to the new tab
+    if (this.#titleEls[newIndex]) {
+      this.#titleEls[newIndex].focus();
     }
+  }
 
-    // Activate the new tab and content
-    if (newIndex >= 0 && this.#tabs[newIndex]) {
-      this.#tabs[newIndex].setAttribute('active', '');
-      this.#tabs[newIndex].setAttribute('tabindex', '0');
+  /**
+   * Updates the DOM to reflect the currently active tab.
+   * Toggles ARIA attributes and triggers lazy loading if applicable.
+   * @private
+   * @returns {Promise<void>}
+   */
+  async #updateActive() {
+    const activeIndex = this.#active - 1;
 
-      const activeSection = sections[newIndex];
-      activeSection.setAttribute('active', '');
-      const activeContent = activeSection.querySelector('slot')?.assignedElements()[0];
-      if (!activeContent) return;
+    // Reset All
+    this.#titleEls.forEach(el => {
+      el.setAttribute('aria-selected', 'false');
+      el.setAttribute('tabindex', '-1');
+    });
+    this.#contentEls.forEach(el => el.setAttribute('aria-hidden', 'true'));
 
-      const src = activeContent.getAttribute('src');
-      if (src && !activeContent.dataset.loaded) {
-        try {
-          const response = await fetch(src);
-          const html = await response.text();
-          if (this.hasAttribute('sanitize')) {
-            await this.#setHTML(activeContent, html);
-          } else {
-            activeContent.innerHTML = html;
-          }
-          activeContent.dataset.loaded = true;
-        } catch (error) {
-          console.error('Failed to fetch content:', error);
-          activeContent.textContent = 'Failed to load content.';
-        }
+    // Set Active
+    const activeTab = this.#titleEls[activeIndex];
+    const activePanel = this.#contentEls[activeIndex];
+
+    if (activeTab && activePanel) {
+      activeTab.setAttribute('aria-selected', 'true');
+      activeTab.setAttribute('tabindex', '0');
+      activePanel.setAttribute('aria-hidden', 'false');
+
+      // Fetch lazy content if needed
+      const src = activePanel.getAttribute('src');
+      if (src && !activePanel.dataset.loaded) {
+        this.#fetchContent(activePanel, src);
       }
     }
   }
 
   /**
-   * Safely sets the inner HTML of an element, using the Sanitizer API or DOMPurify as a fallback.
-   * @param {HTMLElement} elem - The element to update.
-   * @param {string} htmlString - The HTML string to set.
+   * Fetches external HTML content for a panel if a `src` attribute is present.
    * @private
+   * @param {HTMLElement} panel - The tab panel element.
+   * @param {string} src - The URL to fetch content from.
+   * @returns {Promise<void>}
    */
-  async #setHTML(elem, htmlString) {
-    let sanitizer;
-    if (window.Sanitizer) {
-      sanitizer = new window.Sanitizer();
-      elem.setHTML(htmlString, { sanitizer });
-    } else {
-      sanitizer = await ATabset.#loadDOMPurify();
-      elem.innerHTML = sanitizer.sanitize(htmlString);
-    }
+  async #fetchContent(panel, src) {
+   try {
+    const res = await fetch(src);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const html = await res.text();
+    panel.innerHTML = this.sanitize ? await this.#sanitizeHtml(html) : html;
+    panel.dataset.loaded = "true";
+   } catch (e) {
+      console.error("Tab load failed", e);
+      panel.textContent = "Error loading content.";
+   }
   }
 
   /**
-   * Lazily loads the DOMPurify library.
-   * @returns {Promise<DOMPurify>} A promise that resolves to the DOMPurify module.
+   * Lazily imports DOMPurify and sanitizes the provided HTML string.
    * @private
-   * @static
+   * @param {string} html - The raw HTML string.
+   * @returns {Promise<string>} The sanitized HTML.
    */
-  static async #loadDOMPurify() {
-    if (!this.#domPurifyPromise) {
-      this.#domPurifyPromise = import(this.domPurifyUrl).then(module => module.default);
+  async #sanitizeHtml(html) {
+    // Check if we already have the promise for the current global URL
+    if (!ATabset.#domPurifyPromise) {
+
+      // If not, fetch it using the static global URL
+      ATabset.#domPurifyPromise = import(ATabset.#domPurifyUrl)
+        .then(m => m.default)
+        .catch(err => {
+          console.error("Failed to load DOMPurify:", err);
+          // If it fails, clear the promise so we can try again later
+          ATabset.#domPurifyPromise = null;
+          throw err;
+        });
     }
-    return this.#domPurifyPromise;
+
+    // Await the shared promise
+    const purify = await ATabset.#domPurifyPromise;
+    return purify.sanitize(html);
   }
 
-  /**
-   * Gets the active tab index.
-   * @returns {number} The 1-based index of the active tab.
-   */
-  get active() { return this.#active }
-  /**
-   * Sets the active tab by its 1-based index.
-   * @param {number} value - The index of the tab to activate.
-   */
-  set active(value) { this.setAttribute('active', +value) }
+  // --- Public Properties ---
 
   /**
-   * Gets the tab alignment.
-   * @returns {string} The current alignment.
+   * Gets or sets the active tab index (1-based).
+   * @type {number}
    */
-  get align() { return this.#align }
-  /**
-   * Sets the tab alignment.
-   * @param {string} value - The alignment ('row', 'row-reverse', 'column', 'column-reverse').
-   */
-  set align(value) { this.setAttribute('align', value); }
+  get active() { return this.#active; }
+  set active(value) { this.setAttribute('active', value) }
 
   /**
-   * Gets the tab justification.
-   * @returns {string} The current justification.
+   * Gets or sets the layout alignment (row/column/etc).
+   * @type {string}
    */
-  get justify() { return this.#justify }
-  /**
-   * Sets the tab justification.
-   * @param {string} value - The justification ('stretch', 'center', 'end', etc.).
-   */
-  set justify(value) { this.setAttribute('justify', value); }
+  get align() { return this.#align; }
+  set align(value) { this.setAttribute('align', value) }
 
   /**
-   * Gets the sanitize state.
-   * @returns {boolean} Whether sanitization is enabled.
+   * Gets or sets the justification of the tab buttons.
+   * @type {string}
    */
-  get sanitize() { return this.#sanitize }
+  get justify() { return this.#justify; }
+  set justify(value) { this.setAttribute('justify', value) }
+
   /**
-   * Sets the sanitize state.
-   * @param {boolean} value - True to enable sanitization for fetched content.
+   * Gets or sets whether to sanitize lazy-loaded content.
+   * @type {boolean}
    */
-  set sanitize(value) { this.setAttribute('sanitize', value); }
+  get sanitize() { return this.#sanitize; }
+  set sanitize(value) { this.setAttribute('sanitize', value) }
+
+  /**
+   * Gets or sets the URL for the DOMPurify library.
+   * @type {string}
+   */
+  get dompurify() { return ATabset.#domPurifyUrl }
+  set dompurify(value) { this.setAttribute('dompurify', value) }
 }
 
 if (!customElements.get('a-tabset')) customElements.define('a-tabset', ATabset);
