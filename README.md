@@ -22,33 +22,6 @@ Demo: [https://holmesbryant.github.io/a-tabset/](https://holmesbryant.github.io/
 
 * **Customizable:** Theming via CSS Variables.
 
-## Changelog
-
-* v3.0
-
-  - Refactored for better efficiency
-
-  - Added ability to add/remove tabs dynamically
-
-* v2.0
-
-  - Made all content the same height as the tallest container.
-
-  - Added several css custom properties.
-
-  - Setting the height on the a-tabset element itself works better.
-
-  - Tabs are now sticky.
-
-  - You can now switch tabs with arrow keys.
-
-* v1.2 - Added (css) z-index to content containers.
-
-* v1.1 - Added ability to import html file into tab contents instead of embedding the html.
-
-* v1.0 - initial commit
-
-
 ## Installation
 
 Save the component file (e.g., a-tabset.min.js) to your project.
@@ -201,6 +174,35 @@ If you are loading untrusted content via src, you can enable sanitization. This 
 * **Keyboard Navigation:**
 
   - Left / Right Arrows: Move focus between tabs (wraps around).
+
   - Up / Down Arrows: Move focus in vertical layouts.
+
   - Home: Jump to first tab.
+
   - End: Jump to last tab.
+
+## Changelog
+
+* v3.0
+
+  - Refactored for better efficiency
+
+  - Added ability to add/remove tabs dynamically
+
+* v2.0
+
+  - Made all content the same height as the tallest container.
+
+  - Added several css custom properties.
+
+  - Setting the height on the a-tabset element itself works better.
+
+  - Tabs are now sticky.
+
+  - You can now switch tabs with arrow keys.
+
+* v1.2 - Added (css) z-index to content containers.
+
+* v1.1 - Added ability to import html file into tab contents instead of embedding the html.
+
+* v1.0 - WooHoo!

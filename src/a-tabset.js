@@ -117,9 +117,6 @@ export default class ATabset extends HTMLElement {
    */
   static template = document.createElement('template');
 
-  /**
-   * Static initialization block to populate the template.
-   */
   static {
     this.template.innerHTML = `
     <style>

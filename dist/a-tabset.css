@@ -10,6 +10,8 @@ a-tabset {
   --atabset-tab-padding: .25rem;
   --atabset-content-padding: 1rem;
   --atabset-transition: all .25s;
+  /* height: 70svh; */
+  /* overflow: auto; */
 }
 
 @media (prefers-color-scheme: dark) {
