@@ -1,5 +1,4 @@
-a-color {
-}
+a-color {}
 
 a-color::part(input) {
 	border: 1px solid var(--border-color);
