@@ -91,7 +91,7 @@ group('Custom Element Registration & Initial State', () => {
       obj,
       {
         active: 1,
-        align: 'column',
+        align: 'row',
         justify: 'start',
         noSanitize: false,
         allowCrossOrigin: false,
@@ -311,7 +311,7 @@ group('Tab Activation & State Management', () => {
 });
 
 group('Keyboard Navigation & Roving Tabindex', () => {
-  const { el } = createTabset(3, { align: 'row', active: 1 });
+  const { el } = createTabset(3, { align: 'column', active: 1 });
   const tabs = el.shadowRoot.getElementById('tabs');
 
   const press = (key, target = tabs, modifiers = {}) => {
@@ -325,7 +325,7 @@ group('Keyboard Navigation & Roving Tabindex', () => {
     return evt;
   };
 
-  test('vertical (align="row"): ArrowDown advances and wraps around', () => {
+  test('vertical (align="column"): ArrowDown advances and wraps around', () => {
     el.active = 1;
     press('ArrowDown');
     const second = el.active;
@@ -337,7 +337,7 @@ group('Keyboard Navigation & Roving Tabindex', () => {
     return equal([second, focused2, third, wrapped], [2, 'tab-label-2', 3, 1]);
   }, true);
 
-  test('vertical (align="row"): ArrowUp goes back and wraps around', () => {
+  test('vertical (align="column"): ArrowUp goes back and wraps around', () => {
     el.active = 1;
     press('ArrowUp');
     const wrapped = el.active;
@@ -346,15 +346,15 @@ group('Keyboard Navigation & Roving Tabindex', () => {
     return wrapped === 3 && focused3 === 'tab-label-3' && el.active === 2;
   }, true);
 
-  test('vertical (align="row"): ignores ArrowLeft and ArrowRight', () => {
+  test('vertical (align="column"): ignores ArrowLeft and ArrowRight', () => {
     el.active = 2;
     const e1 = press('ArrowRight');
     const e2 = press('ArrowLeft');
     return el.active === 2 && !e1.defaultPrevented && !e2.defaultPrevented;
   }, true);
 
-  test('horizontal (align="column"): ArrowRight/ArrowLeft navigate and wrap', () => {
-    el.align = 'column';
+  test('horizontal (align="row"): ArrowRight/ArrowLeft navigate and wrap', () => {
+    el.align = 'row';
     el.active = 1;
     press('ArrowRight');
     const afterRight = el.active;
@@ -364,8 +364,8 @@ group('Keyboard Navigation & Roving Tabindex', () => {
     return afterRight === 2 && afterWrapLeft === 3;
   }, true);
 
-  test('horizontal (align="column"): ignores ArrowUp and ArrowDown', () => {
-    el.align = 'column';
+  test('horizontal (align="row"): ignores ArrowUp and ArrowDown', () => {
+    el.align = 'row';
     el.active = 2;
     const e1 = press('ArrowDown');
     const e2 = press('ArrowUp');
