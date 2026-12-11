@@ -357,7 +357,7 @@ export default class ATabset extends HTMLElement {
     let newIndex = activeIndex;
 
     // align="row" / "row-reverse" renders #tabs as flex-direction: column (vertical)
-    const isVertical = this.#align === 'row' || this.#align === 'row-reverse';
+    const isVertical = this.#align === 'column' || this.#align === 'column-reverse';
     const isHorizontal = !isVertical;
 
     if (event.key === 'ArrowRight' && isHorizontal) {
