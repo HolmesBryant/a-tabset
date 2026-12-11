@@ -2,6 +2,9 @@
 
 `ATabset` (`<a-tabset>`) is a native custom HTML element built with standard browser APIs. Internally, it manages hidden radio inputs, `<label role="tab">` headers, and `<section role="tabpanel">` containers inside an open Shadow DOM (`slotAssignment: 'manual'`), pairing your Light DOM `slot="label"` and `slot="content"` elements by order without moving or modifying your markup structure.
 
+Demo: [https://holmesbryant.github.io/a-tabset/](https://holmesbryant.github.io/a-tabset/)
+Tests: [https://holmesbryant.github.io/a-tabset/tests/index.html](https://holmesbryant.github.io/a-tabset/tests/index.html)
+
 ---
 
 ## Why Use It?
