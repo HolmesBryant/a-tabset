@@ -1,444 +1,363 @@
 /**
- * @element a-tabset
+ * @file a-tabset.js
  * @author Holmes Bryant <https://github.com/HolmesBryant>
  * @license GPL-3.0
- * @version 3.0.0
+ * @version 4.0
  */
 
+import styles from './a-tabset-shadow.css' with { type: 'css' };
+
+const aupdate = Symbol.for('abind.update');
+
+const VALID_ALIGNS = new Set(['row', 'column', 'row-reverse', 'column-reverse']);
+const VALID_JUSTIFIES = new Set([
+  'start', 'end', 'center', 'stretch',
+  'space-around', 'space-between', 'space-evenly'
+]);
+
 /**
- *  A custom HTML element that renders a tabset.
- *  Implements "Stacked" layout for consistent height.
- *  Supports external height constraints with internal scrolling.
- *  Fully Accessible Keyboard Navigation (Arrows, Home, End).
+ * A custom HTML element that renders an accessible tabset.
+ * Uses manual slot assignment with Shadow DOM radio inputs, labels, and sections,
+ * supports external height constraints with internal scrolling, and provides full
+ * keyboard navigation (Arrow keys, Home, End, Enter, Space) with roving tabindex.
  *
  * @class ATabset
  * @extends {HTMLElement}
  *
- * @attr {number} active - The index of the currently active tab (1-based).
- * @attr {"row"|"column"|"row-reverse"|"column-reverse"} align - Controls the layout orientation of the tabs relative to the content.
- * @attr {"start"|"center"|"end"|"space-between"|"space-around"|"stretch"} justify - Controls the alignment/spacing of the tab buttons within the track.
- * @attr {boolean} sanitize - Whether to sanitize HTML content fetched via lazy loading (default: false).
- * @attr {string} dompurify - Custom URL to load DOMPurify from (default: jsdelivr CDN).
+ * @attr {number} active - 1-based index of the currently active tab (default: 1).
+ * @attr {"row"|"column"|"row-reverse"|"column-reverse"} align - Controls the layout orientation of the tabs relative to the content (default: "row").
+ * @attr {"start"|"center"|"end"|"space-between"|"space-around"|"space-evenly"|"stretch"} justify - Controls the alignment/spacing of the tab buttons within the track (default: "start").
+ * @attr {boolean} no-sanitize - Opt-out attribute to disable HTML sanitization for `data-tabsrc` responses.
+ * @attr {boolean} allow-cross-origin - Allows `data-tabsrc` to fetch from cross-origin HTTP(S) URLs.
  *
- * @slot title - Slot for tab buttons (headers).
- * @slot content - Slot for tab panels (bodies).
+ * @slot label - Slot for tab buttons (headers).
+ * @slot content - Slot for tab panels (bodies). Supports `data-tabsrc` for lazy-loading HTML over HTTP(S).
  */
 export default class ATabset extends HTMLElement {
+  /**
+   * Optional configuration passed to `new window.Sanitizer(options)` or `DOMPurify.sanitize()`.
+   * Leave empty/null to use the sanitizer's secure default configuration.
+   * @type {object|null}
+   */
+  sanitizeOptions = null;
+
   // --- Attributes ---
 
-  /**
-   * Internal state for the active tab index.
-   * @private
-   * @type {number}
-   */
+  /** @private @type {number} */
   #active = 1;
 
-  /**
-   * Internal state for layout alignment.
-   * @private
-   * @type {string}
-   */
-  #align = "row";
+  /** @private @type {"row"|"column"|"row-reverse"|"column-reverse"} */
+  #align = 'row';
 
-  /**
-   * Internal state for tab justification.
-   * @private
-   * @type {string}
-   */
-  #justify = "start";
+  /** @private @type {"start"|"center"|"end"|"space-between"|"space-around"|"space-evenly"|"stretch"} */
+  #justify = 'start';
 
-  /**
-   * Internal state for HTML sanitization flag.
-   * @private
-   * @type {boolean}
-   */
-  #sanitize = false;
+  /** @private @type {boolean} */
+  #noSanitize = false;
 
+  /** @private @type {boolean} */
+  #allowCrossOrigin = false;
 
-  // --- Private ---
+  // --- Private State ---
 
-  /**
-   * Controller to manage event listener cleanup.
-   * @private
-   * @type {AbortController}
-   */
-  #abortController;
+  /** @private @type {AbortController|null} */
+  #abortController = null;
 
-  /**
-   * Cache of slotted title elements.
-   * @private
-   * @type {HTMLElement[]}
-   */
-  #titleEls = [];
+  /** @private @type {MutationObserver|null} */
+  #observer = null;
 
-  /**
-   * Cache of slotted content elements.
-   * @private
-   * @type {HTMLElement[]}
-   */
-  #contentEls = [];
+  /** @private @type {boolean} */
+  #connected = false;
 
+  /** @private @type {HTMLInputElement[]} */
+  #inputs = [];
 
-  // Dependencies
+  /** @private @type {HTMLLabelElement[]} */
+  #labels = [];
 
-  /**
-   * Promise that resolves when DOMPurify is loaded.
-   * @private
-   * @static
-   * @type {Promise<any>}
-   */
-  static #domPurifyPromise;
+  /** @private @type {HTMLElement[]} */
+  #labelElems = [];
 
-  /**
-   * The URL used to fetch DOMPurify for sanitization.
-   * @private
-   * @static
-   * @type {string}
-   */
-  static #domPurifyUrl = "https://cdn.jsdelivr.net/npm/dompurify@3.1.5/dist/purify.es.mjs";
+  /** @private @type {HTMLElement[]} */
+  #panelWrappers = [];
 
-  // Public Static
+  /** @private @type {HTMLElement[]} */
+  #contentElems = [];
 
-  /**
-   * attributes to observe for the `attributeChangedCallback`.
-   * @returns {string[]}
-   */
+  /** @private @type {HTMLElement|null} */
+  #tabs = null;
+
+  /** @private @type {HTMLElement|null} */
+  #panels = null;
+
+  /** @private @type {HTMLLabelElement|null} */
+  #activeTab = null;
+
+  /** @private @type {HTMLElement|null} */
+  #activePanel = null;
+
+  /** @private @type {Map<HTMLElement, AbortController>} */
+  #fetchControllers = new Map();
+
+  /** @private @type {boolean} */
+  #syncScheduled = false;
+
+  // --- Static Dependencies & Helpers ---
+
+  /** @static @type {string[]} */
   static observedAttributes = [
     'active',
     'align',
     'justify',
-    'sanitize',
-    'dompurify'
+    'no-sanitize',
+    'allow-cross-origin'
   ];
 
-  /**
-   * The Shadow DOM template.
-   * @type {HTMLTemplateElement}
-   */
+  /** @static @type {HTMLTemplateElement} */
   static template = document.createElement('template');
+
+  /** @static @type {HTMLInputElement} */
+  static #inputProto = document.createElement('input');
+
+  /** @static @type {HTMLLabelElement} */
+  static #labelProto = document.createElement('label');
+
+  /** @static @type {HTMLElement} */
+  static #sectionProto = document.createElement('section');
+
+  /** @static @type {HTMLSlotElement} */
+  static #slotProto = document.createElement('slot');
 
   static {
     this.template.innerHTML = `
-    <style>
-      :host {
-        --atabset-bg1-color: hsl(40, 23%, 95%);
-        --atabset-bg2-color: hsl(40, 17%, 90%);
-        --atabset-bg3-color: hsl(38, 15%, 86%);
-        --atabset-border-color: hsl(38, 15%, 86%);
-        --atabset-accent-color: dodgerblue;
-        --atabset-accent-text: white;
-        --atabset-text-color: hsl(36, 9%, 20%);
-        --atabset-tab-padding: .5rem 1rem;
-        --atabset-content-padding: 1rem;
-        --atabset-tab-radius: 5px 5px 0 0;
-        --atabset-content-radius: 0 0 10px 10px;
-        --atabset-transition: all .25s;
-
-        display: block;
-        height: 100%;
-        overflow: hidden;
-        color: var(--atabset-text-color);
-        font-family: system-ui, sans-serif;
-        box-sizing: border-box;
-      }
-
-      *, *::before, *::after {
-        box-sizing: border-box;
-      }
-
-      #wrapper {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        width: 100%;
-      }
-
-      #tab-track {
-        display: flex;
-        flex-shrink: 0;
-        flex-wrap: nowrap;
-        background: var(--atabset-bg1-color);
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        overflow-x: auto;
-        user-select: none;
-        scrollbar-width: none;
-        border-bottom: 1px solid var(--atabset-border-color);
-        z-index: 10;
-
-        /* Default Alignment */
-        justify-content: flex-start;
-      }
-
-      #tab-track::-webkit-scrollbar { display: none; }
-
-      /* -- Slotted Titles (Tab Buttons) -- */
-      ::slotted([slot="title"]) {
-        align-items: center;
-        background: var(--atabset-bg2-color);
-        border: 1px solid var(--atabset-border-color);
-        border-bottom: none;
-        border-radius: var(--atabset-tab-radius);
-        cursor: pointer;
-        display: inline-flex;
-        font-weight: normal;
-        justify-content: center;
-        margin-right: -1px;
-        opacity: 0.7;
-        outline: none;
-        padding: var(--atabset-tab-padding);
-        position: relative;
-        top: 1px;
-        transition: var(----atabset-transition);
-        white-space: nowrap;
-      }
-
-      ::slotted([slot="title"]:focus-visible) {
-        outline: 2px solid var(--atabset-accent-color);
-        outline-offset: -2px;
-        z-index: 5;
-      }
-
-      ::slotted([slot="title"]:active),
-      ::slotted([slot="title"]:hover) {
-        opacity: 1;
-        background: var(--atabset-accent-color);
-        color: var(--atabset-accent-text);
-        z-index: 1;
-      }
-
-      ::slotted([slot="title"][aria-selected="true"]) {
-        opacity: 1;
-        background: var(--atabset-bg3-color);
-        font-weight: bold;
-        border-top: 2px solid var(--atabset-accent-color);
-        z-index: 2;
-      }
-
-      /* -- Content Track (Body) -- */
-      #content-track {
-        background: var(--atabset-bg3-color);
-        border: 1px solid var(--atabset-border-color);
-        border-top: none;
-        border-radius: var(--atabset-content-radius);
-        display: grid;
-        flex: 1;
-        grid-template-areas: "stack";
-        overflow-x: hidden;
-        overflow-y: auto;
-        position: relative;
-      }
-
-      /* -- Slotted Panels -- */
-      ::slotted([slot="content"]) {
-        grid-area: stack;
-        visibility: hidden;
-        opacity: 0;
-        pointer-events: none;
-        padding: var(--atabset-content-padding);
-        width: 100%;
-        transition: var(--atabset-transition);
-      }
-
-      ::slotted([slot="content"][aria-hidden="false"]) {
-        visibility: visible;
-        opacity: 1;
-        pointer-events: auto;
-        z-index: 1;
-      }
-
-      /* --- ALIGNMENT MODIFIERS --- */
-
-      :host([align="column"]) #wrapper { flex-direction: row; }
-
-      :host([align="column"]) #tab-track {
-        flex-direction: column;
-        width: auto;
-        min-width: 150px;
-        border-bottom: none;
-        border-right: 1px solid var(--atabset-border-color);
-      }
-
-      :host([align="column"]) ::slotted([slot="title"]) {
-        border-bottom: 1px solid var(--atabset-border-color);
-        border-right: none;
-        margin-right: 0;
-        margin-bottom: -1px;
-        left: 1px;
-        top: 0;
-      }
-
-      :host([align="column"]) ::slotted([slot="title"][aria-selected="true"]) {
-        border-top: 1px solid var(--atabset-border-color);
-        border-left: 2px solid var(--atabset-accent-color);
-      }
-
-      :host([align="row-reverse"]) #wrapper { flex-direction: column-reverse; }
-      :host([align="row-reverse"]) #tab-track { border-bottom: none; border-top: 1px solid var(--atabset-border-color); }
-      :host([align="row-reverse"]) ::slotted([slot="title"]) { border-bottom: 1px solid var(--atabset-border-color); border-top: none; top: -1px; }
-      :host([align="row-reverse"]) ::slotted([slot="title"][aria-selected="true"]) { border-bottom: 2px solid var(--atabset-accent-color); }
-
-      :host([align="column-reverse"]) #wrapper { flex-direction: row-reverse; }
-      :host([align="column-reverse"]) #tab-track { flex-direction: column; min-width: 150px; border-bottom: none; border-left: 1px solid var(--atabset-border-color); }
-      :host([align="column-reverse"]) ::slotted([slot="title"]) { border-bottom: 1px solid var(--atabset-border-color); border-left: none; margin-bottom: -1px; right: 1px; top: 0; }
-      :host([align="column-reverse"]) ::slotted([slot="title"][aria-selected="true"]) { border-top: 1px solid var(--atabset-border-color); border-right: 2px solid var(--atabset-accent-color); }
-
-      /* --- JUSTIFY MODIFIERS --- */
-
-      :host([justify="stretch"]) ::slotted([slot="title"]) { flex: 1; }
-      :host([justify="center"]) #tab-track { justify-content: center; }
-      :host([justify="end"]) #tab-track { justify-content: flex-end; }
-      :host([justify="space-between"]) #tab-track { justify-content: space-between; }
-      :host([justify="space-around"]) #tab-track { justify-content: space-around; }
-    </style>
-
-    <div id="wrapper">
-      <div id="tab-track" role="tablist">
-        <slot name="title"></slot>
+      <div id="wrapper">
+        <nav id="tabs" part="tabs" role="tablist"></nav>
+        <div id="panels" part="panels"></div>
       </div>
-      <div id="content-track">
-        <slot name="content"></slot>
-      </div>
-    </div>
     `;
+
+    this.#inputProto.hidden = true;
+    this.#inputProto.type = 'radio';
+    this.#inputProto.name = 'tabset';
+
+    this.#labelProto.setAttribute('role', 'tab');
+    this.#labelProto.part = 'tab';
+
+    this.#sectionProto.setAttribute('role', 'tabpanel');
+    this.#sectionProto.part = 'panel';
   }
 
   /**
-   * Initializes the web component and attaches the shadow DOM.
+   * Initializes the custom element, attaches an open Shadow Root with
+   * manual slot assignment, and adopts the component stylesheet.
    */
   constructor() {
     super();
-    this.attachShadow({ mode: 'open' });
+    this.attachShadow({ mode: 'open', slotAssignment: 'manual' });
+    this.shadowRoot.adoptedStyleSheets = [styles];
+    this.shadowRoot.append(ATabset.template.content.cloneNode(true));
   }
 
   /**
-   * Called when one of the observed attributes changes.
-   * @param {string} attr - The name of the attribute that changed.
-   * @param {string|null} oldval - The previous value of the attribute.
-   * @param {string|null} newval - The new value of the attribute.
+   * Lifecycle callback invoked when an observed attribute is added, changed, or removed.
+   * @param {string} attr
+   * @param {string|null} oldval
+   * @param {string|null} newval
    */
   attributeChangedCallback(attr, oldval, newval) {
     if (oldval === newval) return;
+
     switch (attr) {
       case 'active':
-        newval = parseInt(newval) || 1;
+        newval = Math.max(1, parseInt(newval, 10) || 1);
         this.#active = newval;
-        this.#updateActive();
+        if (this.#connected) this.#updateActive();
         break;
       case 'align':
+        newval = VALID_ALIGNS.has(newval) ? newval : 'row';
         this.#align = newval;
+        if (this.#connected) this.#updateOrientation();
         break;
       case 'justify':
+        newval = VALID_JUSTIFIES.has(newval) ? newval : 'start';
         this.#justify = newval;
         break;
-      case 'sanitize':
-        newval = newval !== 'false';
-        this.#sanitize = newval;
+      case 'no-sanitize':
+        this.#noSanitize = this.hasAttribute('no-sanitize');
+        if (this.#connected) this.#updateActive();
         break;
-      case 'dompurify':
-        if (newval && newval !== ATabset.#domPurifyUrl) {
-          ATabset.#domPurifyUrl = newval;
-          // Clear the cache so the next fetch uses the new URL
-          ATabset.#domPurifyPromise = null;
-        }
+      case 'allow-cross-origin':
+        this.#allowCrossOrigin = this.hasAttribute('allow-cross-origin');
         break;
     }
 
-    window.abind?.update?.(this, attr, newval);
+    globalThis[aupdate]?.(this, attr, newval);
   }
 
   /**
-   * Called when the element is inserted into the DOM.
-   * Sets up event listeners for slots, clicks, and keyboard navigation.
+   * Lifecycle callback invoked when the element is inserted into the document.
+   * Observes light DOM children and binds Shadow DOM interaction listeners.
    */
   connectedCallback() {
-    if (!this.shadowRoot.querySelector('#wrapper')) {
-      this.shadowRoot.append(ATabset.template.content.cloneNode(true));
-    }
+    this.#abortController = new AbortController();
+    const { signal } = this.#abortController;
 
-    if (!this.#abortController) this.#abortController = new AbortController();
-    const {signal} = this.#abortController;
+    this.#tabs = this.shadowRoot.getElementById('tabs');
+    this.#panels = this.shadowRoot.getElementById('panels');
 
-    const titleSlot = this.shadowRoot.querySelector('slot[name="title"]');
-    const contentSlot = this.shadowRoot.querySelector('slot[name="content"]');
-    const tabTrack = this.shadowRoot.getElementById('tab-track');
+    this.#tabs.addEventListener('keydown', this, { signal });
+    this.shadowRoot.addEventListener('change', this, { signal });
+    this.align = this.#align;
 
-    titleSlot.addEventListener('slotchange', () => this.#onSlotChange(titleSlot, contentSlot), {signal: signal});
-    contentSlot.addEventListener('slotchange', () => this.#onSlotChange(titleSlot, contentSlot), {signal: signal});
-
-    tabTrack.addEventListener('click', (event) => {
-      const clickedTab = event.composedPath().find(el =>
-        el.nodeType === 1 && el.getAttribute('slot') === 'title'
+    this.#observer = new MutationObserver((mutations) => {
+      const needsSync = mutations.some((m) =>
+        (m.type === 'childList' && m.target === this) ||
+        (m.type === 'attributes' && m.target.parentNode === this)
       );
-      if (clickedTab) {
-        const index = this.#titleEls.indexOf(clickedTab);
-        if (index > -1) this.active = index + 1;
-      }
-    }, {signal:signal});
+      if (needsSync) this.#scheduleSync();
+    });
 
-    tabTrack.addEventListener('keydown', this.#onKeyDown.bind(this), {signal:signal});
-    this.#onSlotChange(titleSlot, contentSlot);
+    this.#observer.observe(this, {
+      childList: true,
+      attributes: true,
+      attributeFilter: ['slot', 'data-tabsrc'],
+      subtree: true
+    });
+
+    this.#connected = true;
+    this.#updateOrientation();
+    this.#syncSlots();
   }
 
   /**
-   * Called when the element is removed from the DOM.
-   * Cleans up event listeners and references.
+   * Lifecycle callback invoked when the element is removed from the document.
+   * Disconnects the observer, aborts listeners/fetches, removes Shadow DOM radio/tab/panel nodes,
+   * and clears cached DOM references.
    */
   disconnectedCallback() {
+    this.#connected = false;
+
+    if (this.#observer) {
+      this.#observer.disconnect();
+      this.#observer = null;
+    }
+
+    this.#syncScheduled = false;
+
     if (this.#abortController) {
       this.#abortController.abort();
       this.#abortController = null;
     }
 
-    this.#titleEls = [];
-    this.#contentEls = [];
+    for (const controller of this.#fetchControllers.values()) {
+      controller.abort();
+    }
+    this.#fetchControllers.clear();
+
+    for (const oldInput of this.#inputs) {
+      oldInput.remove();
+    }
+    this.#tabs?.replaceChildren();
+    this.#panels?.replaceChildren();
+
+    this.#activeTab = null;
+    this.#activePanel = null;
+    this.#inputs = [];
+    this.#labels = [];
+    this.#labelElems = [];
+    this.#panelWrappers = [];
+    this.#contentElems = [];
   }
 
-  // -- Private Methods --
-
   /**
-   * Handles `slotchange` events to index tabs and panels.
-   * Assigns ARIA roles and IDs to slotted elements.
-   * @private
-   * @param {HTMLSlotElement} titleSlot
-   * @param {HTMLSlotElement} contentSlot
+   * Central event router for Shadow DOM events.
+   * @param {Event} event
    */
-  #onSlotChange(titleSlot, contentSlot) {
-    this.#titleEls = titleSlot.assignedElements();
-    this.#contentEls = contentSlot.assignedElements();
+  handleEvent(event) {
+    switch (event.type) {
+      case 'keydown':
+        this.#onKeyDown(event);
+        break;
+      case 'change':
+        if (event.target instanceof HTMLInputElement && event.target.name === 'tabset') {
+          const index = this.#inputs.indexOf(event.target);
+          if (index !== -1 && this.#active !== index + 1) {
+            this.active = index + 1;
+          }
+        }
+        break;
+    }
+  }
 
-    this.#titleEls.forEach((el, index) => {
-      el.setAttribute('role', 'tab');
-      if (!el.id) el.id = `atab-${Math.random().toString(36).slice(2, 9)}`;
-    });
+  // --- Private Methods ---
 
-    this.#contentEls.forEach((el, index) => {
-      el.setAttribute('role', 'tabpanel');
-      const associatedTab = this.#titleEls[index];
-      if (associatedTab) {
-        el.setAttribute('aria-labelledby', associatedTab.id);
+  /**
+   * Lazily fetches external HTML content for a panel from an HTTP(S) `data-tabsrc` URL.
+   * Deduplicates concurrent fetches and aborts cleanly if the element disconnects or the panel is removed.
+   * @private
+   * @param {HTMLElement} panel - The slotted light DOM panel element.
+   * @param {string} url - The source URL from `data-tabsrc`.
+   * @returns {Promise<void>}
+   */
+  async #fetchContent(panel, url) {
+    if (this.#fetchControllers.has(panel)) return;
+
+    const controller = new AbortController();
+    this.#fetchControllers.set(panel, controller);
+
+    try {
+      const parsed = new URL(url, window.location.href);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new Error(`Unsupported protocol: ${parsed.protocol}`);
       }
-    });
+      if (!this.#allowCrossOrigin && parsed.origin !== window.location.origin) {
+        throw new Error(`Cross-origin tabsrc blocked: ${parsed.origin}`);
+      }
 
-    this.#updateActive();
+      const res = await fetch(parsed.href, { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType && !/\b(text\/html|text\/plain)\b/i.test(contentType)) {
+        throw new Error(`Unsupported Content-Type: ${contentType}`);
+      }
+
+      const html = await res.text();
+      if (controller.signal.aborted || panel.parentNode !== this) return;
+
+      if (this.#noSanitize === false) {
+        this.#sanitizeHtml(panel, html, this.sanitizeOptions);
+      } else {
+        panel.innerHTML = html;
+      }
+
+      panel.dataset.loadedSrc = url;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      console.error('Tab load failed', err);
+      panel.textContent = 'Error loading content.';
+      panel.dataset.loadedSrc = url;
+    } finally {
+      this.#fetchControllers.delete(panel);
+    }
   }
 
   /**
-   * Handles keyboard navigation (Arrows, Home, End) for accessibility.
-   * Moves focus and updates the active tab.
+   * Handles accessible keyboard navigation aligned to the visual tablist orientation.
    * @private
    * @param {KeyboardEvent} event
    */
   #onKeyDown(event) {
-    if (this.#titleEls.length === 0) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
-    const activeIndex = this.active - 1;
+    const numTabs = this.#labels.length;
+    if (numTabs === 0) return;
+
+    const activeIndex = Math.min(Math.max(0, this.#active - 1), numTabs - 1);
     let newIndex = activeIndex;
-    const numTabs = this.#titleEls.length;
 
-    // Determine orientation
-    const isVertical = this.align === 'column' || this.align === 'column-reverse';
+    // align="row" / "row-reverse" renders #tabs as flex-direction: column (vertical)
+    const isVertical = this.#align === 'row' || this.#align === 'row-reverse';
     const isHorizontal = !isVertical;
 
     if (event.key === 'ArrowRight' && isHorizontal) {
@@ -453,134 +372,285 @@ export default class ATabset extends HTMLElement {
       newIndex = 0;
     } else if (event.key === 'End') {
       newIndex = numTabs - 1;
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      const targetIndex = event.target instanceof HTMLLabelElement
+        ? this.#labels.indexOf(event.target)
+        : -1;
+      if (targetIndex === -1) return;
+      newIndex = targetIndex;
     } else {
       return;
     }
 
-    event.preventDefault(); // Prevent scroll
-    this.active = newIndex + 1; // Update State
-
-    // Move Focus to the new tab
-    if (this.#titleEls[newIndex]) {
-      this.#titleEls[newIndex].focus();
-    }
+    event.preventDefault();
+    this.active = newIndex + 1;
+    this.#labels[newIndex]?.focus();
   }
 
   /**
-   * Updates the DOM to reflect the currently active tab.
-   * Toggles ARIA attributes and triggers lazy loading if applicable.
+   * Sanitizes and inserts HTML using native `setHTML()` or `DOMPurify`,
+   * falling back safely to `textContent` if neither is available.
    * @private
-   * @returns {Promise<void>}
+   * @param {HTMLElement} elem
+   * @param {string} html
+   * @param {object|null} [options]
    */
-  async #updateActive() {
-    const activeIndex = this.#active - 1;
+  #sanitizeHtml(elem, html, options = null) {
+    const hasNativeSanitizer = Boolean(window?.Sanitizer) && typeof elem?.setHTML === 'function';
+    const purifier = globalThis?.DOMPurify;
+    const hasOptions = Boolean(options && Object.keys(options).length > 0);
 
-    // Reset All
-    this.#titleEls.forEach(el => {
-      el.setAttribute('aria-selected', 'false');
-      el.setAttribute('tabindex', '-1');
+    if (hasNativeSanitizer) {
+      if (hasOptions) {
+        const sanitizer = new window.Sanitizer(options);
+        elem.setHTML(html, { sanitizer });
+      } else {
+        // Uses the strict default allow-list Sanitizer configuration
+        elem.setHTML(html);
+      }
+      return;
+    }
+
+    if (purifier && typeof purifier.sanitize === 'function') {
+      const fragment = purifier.sanitize(html, {
+        ...(options || {}),
+        RETURN_DOM_FRAGMENT: true
+      });
+      elem.replaceChildren(fragment);
+      return;
+    }
+
+    console.warn('No HTML Sanitizer or DOMPurify available. Inserting content as textContent.');
+    elem.textContent = html;
+  }
+
+  /**
+   * Coalesces multiple mutations into a single microtask update.
+   * @private
+   */
+  #scheduleSync() {
+    if (this.#syncScheduled) return;
+    this.#syncScheduled = true;
+
+    queueMicrotask(() => {
+      this.#syncScheduled = false;
+      if (!this.#connected) return;
+      this.#syncSlots();
     });
-    this.#contentEls.forEach(el => el.setAttribute('aria-hidden', 'true'));
+  }
 
-    // Set Active
-    const activeTab = this.#titleEls[activeIndex];
-    const activePanel = this.#contentEls[activeIndex];
+  /**
+   * Indexes light DOM children with `slot="label"` and `slot="content"`,
+   * updates Shadow DOM `<input>`, `<label><slot></slot></label>`, and
+   * `<section><slot></slot></section>` structures when slotted elements change,
+   * and assigns nodes manually without removing them from Light DOM.
+   * @private
+   */
+  #syncSlots() {
+    const labels = [];
+    const contents = [];
 
-    if (activeTab && activePanel) {
-      activeTab.setAttribute('aria-selected', 'true');
-      activeTab.setAttribute('tabindex', '0');
-      activePanel.setAttribute('aria-hidden', 'false');
+    for (const child of this.children) {
+      if (child.slot === 'label') labels.push(child);
+      else if (child.slot === 'content') contents.push(child);
+    }
 
-      // Fetch lazy content if needed
-      const src = activePanel.getAttribute('src');
-      if (src && !activePanel.dataset.loaded) {
-        this.#fetchContent(activePanel, src);
+    // Abort fetches for panels that were removed from light DOM
+    const contentSet = new Set(contents);
+    for (const [panel, controller] of this.#fetchControllers.entries()) {
+      if (!contentSet.has(panel)) {
+        controller.abort();
+        this.#fetchControllers.delete(panel);
       }
     }
-  }
 
-  /**
-   * Fetches external HTML content for a panel if a `src` attribute is present.
-   * @private
-   * @param {HTMLElement} panel - The tab panel element.
-   * @param {string} src - The URL to fetch content from.
-   * @returns {Promise<void>}
-   */
-  async #fetchContent(panel, src) {
-   try {
-    const res = await fetch(src);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const html = await res.text();
-    panel.innerHTML = this.sanitize ? await this.#sanitizeHtml(html) : html;
-    panel.dataset.loaded = "true";
-   } catch (e) {
-      console.error("Tab load failed", e);
-      panel.textContent = "Error loading content.";
-   }
-  }
+    const sameLabels =
+      labels.length === this.#labelElems.length &&
+      labels.every((el, i) => el === this.#labelElems[i]);
+    const sameContents =
+      contents.length === this.#contentElems.length &&
+      contents.every((el, i) => el === this.#contentElems[i]);
 
-  /**
-   * Lazily imports DOMPurify and sanitizes the provided HTML string.
-   * @private
-   * @param {string} html - The raw HTML string.
-   * @returns {Promise<string>} The sanitized HTML.
-   */
-  async #sanitizeHtml(html) {
-    // Check if we already have the promise for the current global URL
-    if (!ATabset.#domPurifyPromise) {
-
-      // If not, fetch it using the static global URL
-      ATabset.#domPurifyPromise = import(ATabset.#domPurifyUrl)
-        .then(m => m.default)
-        .catch(err => {
-          console.error("Failed to load DOMPurify:", err);
-          // If it fails, clear the promise so we can try again later
-          ATabset.#domPurifyPromise = null;
-          throw err;
-        });
+    if (sameLabels && sameContents) {
+      this.#updateActive(false);
+      return;
     }
 
-    // Await the shared promise
-    const purify = await ATabset.#domPurifyPromise;
-    return purify.sanitize(html);
+    const focusedIndex = this.shadowRoot.activeElement instanceof HTMLLabelElement
+      ? this.#labels.indexOf(this.shadowRoot.activeElement)
+      : -1;
+
+    const inputFrag = new DocumentFragment();
+    const tabFrag = new DocumentFragment();
+    const panelFrag = new DocumentFragment();
+
+    const nextInputs = [];
+    const nextLabels = [];
+    const nextPanelWrappers = [];
+    const slotAssignments = [];
+
+    labels.forEach((labelEl, i) => {
+      const idx = i + 1;
+
+      const input = ATabset.#inputProto.cloneNode();
+      input.id = input.className = `tab${idx}`;
+
+      const lbl = ATabset.#labelProto.cloneNode();
+      lbl.id = `tab-label-${idx}`;
+      lbl.className = `label${idx}`;
+      lbl.setAttribute('for', input.id);
+      if (i < contents.length) {
+        lbl.setAttribute('aria-controls', `tab-panel-${idx}`);
+      }
+
+      const slot = ATabset.#slotProto.cloneNode();
+      lbl.append(slot);
+      slotAssignments.push([slot, labelEl]);
+
+      inputFrag.append(input);
+      tabFrag.append(lbl);
+      nextInputs.push(input);
+      nextLabels.push(lbl);
+    });
+
+    contents.forEach((contentEl, i) => {
+      const idx = i + 1;
+
+      const section = ATabset.#sectionProto.cloneNode();
+      section.id = `tab-panel-${idx}`;
+      section.className = `panel${idx}`;
+      if (i < labels.length) {
+        section.setAttribute('aria-labelledby', `tab-label-${idx}`);
+      }
+
+      const slot = ATabset.#slotProto.cloneNode();
+      section.append(slot);
+      slotAssignments.push([slot, contentEl]);
+
+      panelFrag.append(section);
+      nextPanelWrappers.push(section);
+    });
+
+    for (const oldInput of this.#inputs) {
+      oldInput.remove();
+    }
+
+    this.shadowRoot.prepend(inputFrag);
+    this.#tabs.replaceChildren(tabFrag);
+    this.#panels.replaceChildren(panelFrag);
+
+    for (const [slotEl, node] of slotAssignments) {
+      slotEl.assign(node);
+    }
+
+    this.#inputs = nextInputs;
+    this.#labels = nextLabels;
+    this.#labelElems = labels;
+    this.#panelWrappers = nextPanelWrappers;
+    this.#contentElems = contents;
+
+    this.#updateActive(true);
+
+    if (focusedIndex !== -1) {
+      const targetFocus = this.#labels[Math.min(focusedIndex, this.#labels.length - 1)];
+      targetFocus?.focus();
+    }
+  }
+
+  /**
+   * Syncs checked radio state, ARIA attributes, roving `tabindex`, `part="active"`,
+   * and lazy `data-tabsrc` content loading for the active tab and panel.
+   * @private
+   * @param {boolean} [resetAll=false]
+   */
+  #updateActive(resetAll = false) {
+    const count = this.#inputs.length;
+    if (count === 0) {
+      this.#activeTab = null;
+      this.#activePanel = null;
+      for (const panel of this.#panelWrappers) {
+        panel.setAttribute('aria-hidden', 'true');
+        panel.part.remove('active');
+      }
+      return;
+    }
+
+    const activeIndex = Math.min(Math.max(0, this.#active - 1), count - 1);
+    const nextTab = this.#labels[activeIndex] ?? null;
+    const nextPanel = this.#panelWrappers[activeIndex] ?? null;
+
+    if (resetAll) {
+      for (let i = 0; i < count; i++) {
+        const isActive = i === activeIndex;
+        this.#inputs[i].checked = isActive;
+        this.#labels[i].setAttribute('aria-selected', String(isActive));
+        this.#labels[i].part.toggle('active', isActive);
+        this.#labels[i].tabIndex = isActive ? 0 : -1;
+      }
+      for (let i = 0; i < this.#panelWrappers.length; i++) {
+        const isActive = i === activeIndex;
+        this.#panelWrappers[i].setAttribute('aria-hidden', String(!isActive));
+        this.#panelWrappers[i].part.toggle('active', isActive);
+      }
+    } else {
+      if (this.#activeTab && this.#activeTab !== nextTab) {
+        this.#activeTab.setAttribute('aria-selected', 'false');
+        this.#activeTab.part.remove('active');
+        this.#activeTab.tabIndex = -1;
+      }
+      if (this.#activePanel && this.#activePanel !== nextPanel) {
+        this.#activePanel.setAttribute('aria-hidden', 'true');
+        this.#activePanel.part.remove('active');
+      }
+
+      this.#inputs[activeIndex].checked = true;
+      if (nextTab) {
+        nextTab.setAttribute('aria-selected', 'true');
+        nextTab.part.add('active');
+        nextTab.tabIndex = 0;
+      }
+      if (nextPanel) {
+        nextPanel.setAttribute('aria-hidden', 'false');
+        nextPanel.part.add('active');
+      }
+    }
+
+    this.#activeTab = nextTab;
+    this.#activePanel = nextPanel;
+
+    const contentEl = this.#contentElems[activeIndex];
+    const src = contentEl?.dataset?.tabsrc;
+    if (src && contentEl.dataset.loadedSrc !== src) {
+      this.#fetchContent(contentEl, src);
+    }
+  }
+
+  /**
+   * Keeps `aria-orientation` in sync with CSS tablist direction.
+   * @private
+   */
+  #updateOrientation() {
+    if (!this.#tabs) return;
+    const isVertical = this.#align === 'row' || this.#align === 'row-reverse';
+    this.#tabs.setAttribute('aria-orientation', isVertical ? 'vertical' : 'horizontal');
   }
 
   // --- Public Properties ---
 
-  /**
-   * Gets or sets the active tab index (1-based).
-   * @type {number}
-   */
   get active() { return this.#active; }
-  set active(value) { this.setAttribute('active', value) }
+  set active(value) { this.setAttribute('active', String(value)); }
 
-  /**
-   * Gets or sets the layout alignment (row/column/etc).
-   * @type {string}
-   */
   get align() { return this.#align; }
-  set align(value) { this.setAttribute('align', value) }
+  set align(value) { this.setAttribute('align', value); }
 
-  /**
-   * Gets or sets the justification of the tab buttons.
-   * @type {string}
-   */
   get justify() { return this.#justify; }
-  set justify(value) { this.setAttribute('justify', value) }
+  set justify(value) { this.setAttribute('justify', value); }
 
-  /**
-   * Gets or sets whether to sanitize lazy-loaded content.
-   * @type {boolean}
-   */
-  get sanitize() { return this.#sanitize; }
-  set sanitize(value) { this.setAttribute('sanitize', value) }
+  get noSanitize() { return this.#noSanitize; }
+  set noSanitize(value) { this.toggleAttribute('no-sanitize', !!value); }
 
-  /**
-   * Gets or sets the URL for the DOMPurify library.
-   * @type {string}
-   */
-  get dompurify() { return ATabset.#domPurifyUrl }
-  set dompurify(value) { this.setAttribute('dompurify', value) }
+  get allowCrossOrigin() { return this.#allowCrossOrigin; }
+  set allowCrossOrigin(value) { this.toggleAttribute('allow-cross-origin', !!value); }
 }
 
 if (!customElements.get('a-tabset')) customElements.define('a-tabset', ATabset);

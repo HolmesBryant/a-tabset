@@ -1,0 +1,78 @@
+:host {
+  display: block;
+}
+
+input,
+input[hidden] {
+  display: none;
+}
+
+#wrapper {
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+}
+
+#tabs {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+#panels {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+#panels > [role="tabpanel"] {
+  contain: layout style;
+  grid-area: 1 / 1;
+  min-height: 0;
+  opacity: 0;
+  overflow: auto;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+#panels > [role="tabpanel"][aria-hidden="false"] {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  z-index: 1;
+}
+
+/***************/
+/**** align ****/
+/***************/
+
+:host([align="column"]) #wrapper { flex-direction: row; }
+:host([align="column-reverse"]) #wrapper { flex-direction: row-reverse; }
+
+:host([align="column"]) #tabs,
+:host([align="column-reverse"]) #tabs {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+:host([align="row"]) #wrapper { flex-direction: column; }
+:host([align="row-reverse"]) #wrapper { flex-direction: column-reverse; }
+
+:host([align="row"]) #tabs,
+:host([align="row-reverse"]) #tabs {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+/*****************/
+/**** Justify ****/
+/*****************/
+
+:host([justify="start"]) #tabs { justify-content: start; }
+:host([justify="end"]) #tabs { justify-content: end; }
+:host([justify="center"]) #tabs { justify-content: center; }
+:host([justify="stretch"]) #tabs > label { flex: 1; }
+:host([justify="space-around"]) #tabs { justify-content: space-around; }
+:host([justify="space-between"]) #tabs { justify-content: space-between; }
+:host([justify="space-evenly"]) #tabs { justify-content: space-evenly; }

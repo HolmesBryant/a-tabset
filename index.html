@@ -4,14 +4,15 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>A Tabset Web Component</title>
-	<script type="module" src="src/a-tabset.js"></script>
-	<script type="module" src="extra/a-color.min.js"></script>
+	<!-- <script type="module" src="src/a-tabset.js"></script> -->
+	<script type="module" src="dist/a-tabset.min.js"></script>
+
 	<script type="module" src="extra/a-bind.min.js"></script>
 	<script type="module" src="extra/a-markdown.min.js"></script>
 
 	<link rel="stylesheet" href="extra/styles.css">
-	<link rel="stylesheet" href="extra/a-color.css">
 	<link rel="stylesheet" href="extra/a-markdown.css">
+	<link rel="stylesheet" href="dist/a-tabset.css">
 	<style>
 		.colors, .other, .attrs {
 			display: flex;
@@ -21,6 +22,38 @@
 
 		.colors {
 			align-items: flex-start;
+		}
+
+		.has-tooltip {
+			position: relative;
+		}
+
+		.has-tooltip::after {
+			content: "?";
+			align-items: center;
+			background: var(--accent-color);
+			border-radius: 50%;
+			color: var(--accent-text);
+			display: inline-flex;
+			font-weight: bold;
+			justify-content: center;
+			height: 1rem;
+			width: 1rem;
+		}
+
+		.tooltip {
+			background: var(--bg3-color);
+			border: 1px solid lime;
+			color: var(--text-color);
+			left: 0;
+			position: absolute;
+			z-index: -1;
+			opacity: 0;
+		}
+
+		.has-tooltip:active + .tooltip {
+			z-index: 1000;
+			opacity: 1;
 		}
 
 		@media (min-width: 800px) {
@@ -33,226 +66,93 @@
 <body>
 	<header>
 		<h1>A Tabset</h1>
-		<p><strong>A web component that displays a tabbed interface</strong></p>
-		<!-- <p><a href="tests/index.html" target="_blank">Tests</a></p> -->
+		<p><strong>A web component that displays a tabbed interface.</strong> <a href="tests/index.html" target="_blank">(tests)</a></p>
+
 		<details>
 			<summary>README</summary>
-			<a-markdown file="README.md"></a-markdown>
+			<!-- <a-markdown highlight file="README.md"></a-markdown> -->
 		</details>
 	</header>
 
 	<h2>Demo</h2>
 
 	<section id="demo" class="flex stretch">
-		<div class="flex column stretch flex1">
-			<details name="demo-settings">
+		<a-bindgroup model="dom:#demo-component">
+			<div class="flex column stretch flex1">
+				<details open class="smooth" style="width: 200px">
 				<summary>Attributes</summary>
-				<div class="content attrs">
-					<div class="flex column">
-					<label for="demo-active">active</label>
-						<a-bind
-							model="a-tabset"
-							property="active">
-							<input
-								id="demo-active"
-								type="number"
-								step="1"
-								min="1"
-								max="3"
-								onfocus="this.select()"
-								onchange="this.select()">
-						</a-bind>
-					</div>
-
-					<div class="flex column">
-					<label for="demo-align">align</label>
-						<a-bind
-							model="a-tabset"
-							property="align">
-							<select
-								id="demo-align">
-								<option value="row">
-									row
-								</option>
-								<option>row-reverse</option>
-								<option>column</option>
-								<option>column-reverse</option>
-							</select>
-						</a-bind>
-					</div>
-
-					<div class="flex column">
-					<label for="demo-justify">justify</label>
-						<a-bind
-							model="a-tabset"
-							property="justify">
-							<select
-								id="demo-justify"
-								class="flex1">
-								<option value="start">start</option>
-								<option>center</option>
-								<option>end</option>
-								<option value="stretch">stretch</option>
-								<option>space-around</option>
-								<option>space-between</option>
-							</select>
-						</a-bind>
-					</div>
-				</div><!-- /content -->
-			</details>
-
-			<details name="demo-settings">
-				<summary>CSS Colors</summary>
-				<a-bindgroup model="#tabs-demo">
-						<!-- bg1-color -->
-						<div>
-							<a-bind
-								once
-								model-attr="style.--atabset-bg1-color">
-								<a-color id="demo-bg1-color">
-								</a-color>
+					<div class="content attrs">
+						<div class="flex column">
+						<label for="demo-active">active</label>
+							<a-bind prop="active">
+								<input
+									id="demo-active"
+									type="number"
+									step="1"
+									min="1"
+									max="3"
+									onfocus="this.select()"
+									onchange="this.select()">
 							</a-bind>
-							<label for="demo-bg1-color">--atabset-bg1-color</label>
 						</div>
 
-						<!-- bg2-color -->
-						<div>
+						<div class="flex column">
+						<label for="demo-align">align</label>
 							<a-bind
-								once
-								model-attr="style.--atabset-bg2-color">
-								<a-color id="demo-bg2-color">
-								</a-color>
+								prop="align">
+								<select
+									id="demo-align">
+									<option value="row">
+										row
+									</option>
+									<option>row-reverse</option>
+									<option>column</option>
+									<option>column-reverse</option>
+								</select>
 							</a-bind>
-							<label for="demo-bg2-color">--atabset-bg2-color</label>
 						</div>
 
-						<!-- bg3-color -->
-						<div>
+						<div class="flex column">
+						<label for="demo-justify">justify</label>
 							<a-bind
-								once
-								model-attr="style.--atabset-bg3-color">
-								<a-color id="demo-bg3-color">
-								</a-color>
+								prop="justify">
+								<select
+									id="demo-justify"
+									class="flex1">
+									<option value="start">start</option>
+									<option>center</option>
+									<option>end</option>
+									<option>stretch</option>
+									<option>space-around</option>
+									<option>space-between</option>
+									<option>space-evenly</option>
+								</select>
 							</a-bind>
-							<label for="demo-bg3-color">--atabset-bg3-color</label>
 						</div>
+					</div><!-- /content -->
+				</details>
+			</div>
+		</a-bindgroup>
 
-						<!-- border-color -->
-						<div>
-							<a-bind
-								once
-								model-attr="style.--atabset-border-color">
-								<a-color id="demo-border-color">
-								</a-color>
-							</a-bind>
-							<label for="demo-border-color">--atabset-border-color</label>
-						</div>
-
-						<!-- text-color -->
-						<div>
-							<a-bind
-								once
-								model-attr="style.--atabset-text-color">
-								<a-color id="demo-text-color">
-								</a-color>
-							</a-bind>
-							<label for="demo-text-color">--atabset-text-color</label>
-						</div>
-
-						<!-- accent-color -->
-						<div>
-							<a-bind
-								once
-								model-attr="style.--atabset-accent-color">
-								<a-color id="demo-accent-color">
-								</a-color>
-							</a-bind>
-							<label for="demo-accent-color">--atabset-accent-color</label>
-						</div>
-
-						<!-- --atabset-accent-text -->
-						<div>
-							<a-bind
-								once
-								model-attr="style.--atabset-accent-text">
-								<a-color id="demo-accent-text">
-								</a-color>
-							</a-bind>
-							<label for="demo-accent-text">--atabset-accent-text</label>
-						</div>
-				</a-bindgoup>
-			</details>
-
-			<details name="demo-settings">
-				<summary>CSS Properties</summary>
-
-				<a-bindgroup model="#tabs-demo">
-					<!-- tab-radius -->
-					<div class="flex column">
-						<label for="demo-tab-radius">--atabset-tab-radius</label>
-						<a-bind model-attr="style.--atabset-tab-radius">
-							<input id="demo-tab-radius" list="demo-tab-radius-list">
-						</a-bind>
-
-						<datalist id="demo-tab-radius-list">
-							<option>5px</option>
-							<option>1rem</option>
-							<option>5px 1rem</option>
-							<option>20% 0</option>
-						</datalist>
-					</div>
-
-					<!-- content-radius -->
-					<div class="flex column">
-						<label for="demo-content-radius">--atabset-content-radius</label>
-						<a-bind model-attr="style.--atabset-content-radius">
-							<input id="demo-content-radius" list="demo-content-radius-list">
-						</a-bind>
-						<datalist id="demo-content-radius-list">
-							<option>5px</option>
-							<option>2rem</option>
-							<option>5px 2rem</option>
-							<option>10% 0</option>
-						</datalist>
-					</div>
-
-					<!-- content-padding -->
-					<div class="flex column">
-						<label for="demo-content-padding">--atabset-content-padding</label>
-						<a-bind model-attr="style.--atabset-content-padding">
-							<input id="demo-content-padding">
-						</a-bind>
-					</div>
-
-					<!-- transition -->
-					<div class="flex column">
-						<label for="demo-transition">--atabset-transition</label>
-						<a-bind model-attr="style.--atabset-transition">
-							<input id="demo-transition">
-						</a-bind>
-					</div>
-				</a-bindgoup>
-			</details>
-		</div>
-
-		<a-tabset id="tabs-demo" class="flex3">
-			<strong slot="title">Tab One</strong>
+		<a-tabset id="demo-component" class="flex3">
+			<strong slot="label">Tab One</strong>
 			<div slot="content">
 				<h3>Tab One</h3>
 				<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+
 				<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
 			</div>
 
-			<strong slot="title">Tab Two</strong>
+			<strong slot="label">Tab Two</strong>
 			<div slot="content">
 				<h3>Tab Two</h3>
 				<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
 			</div>
 
-			<strong slot="title">Remote Content</strong>
+			<strong slot="label">Remote Content</strong>
 			<div
 				slot="content"
-				src="/extra/remote.html">Loading...</div>
+				data-tabsrc="/extra/remote.html">Loading...</div>
 		</a-tabset>
 	</section>
 

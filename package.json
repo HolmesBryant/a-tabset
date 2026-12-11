@@ -1,24 +1,39 @@
 {
   "name": "a-tabset",
-  "version": "1.0.0",
-  "description": "A web component that displays a tabset",
-  "type": "module",
-  "main": "a-tabset.js",
-  "scripts": {
-    "dev": "vite",
-    "test": "tests/tests.js",
-    "build": "rollup -c"
-  },
-  "author": "Holmes Bryant <https://github.com/HolmesBryant>",
+  "description": "A custom HTML element that renders a tabset.",
+  "version": "4.0",
   "license": "GPL-3.0-or-later",
+  "author": "Holmes Bryant <webmaastaa@gmail.com>",
+  "homepage": "https://github.com/HolmesBryant/a-tabset",
+  "type": "module",
+  "main": "./dist/a-tabset.min.js",
+  "module": "./dist/a-tabset.min.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HolmesBryant/a-tabset.git"
+  },
   "keywords": [
-    "custom-element",
-    "web-component",
-    "tabset"
+    "module",
+    "component"
   ],
+  "exports": {
+    ".": "./dist/a-tabset.min.js",
+    "./src/a-tabset.js": "./src/a-tabset.js"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "bugs": {
+    "url": "https://github.com/HolmesBryant/a-tabset/issues"
+  },
+  "scripts": {
+    "build": "rollup -c",
+    "dev": "reload"
+  },
   "devDependencies": {
-    "@rollup/plugin-terser": "^0.4.4",
-    "rollup": "^4.30.1",
-    "vite": "^6.4.1"
+    "@rollup/plugin-node-resolve": "latest",
+    "@rollup/plugin-terser": "latest",
+    "rollup": "latest"
   }
 }

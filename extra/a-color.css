@@ -1,8 +1,0 @@
-a-color {}
-
-a-color::part(input) {
-	border: 1px solid var(--border-color);
-	border-radius: .25rem;
-	cursor: pointer;
-	min-height: var(--min);
-}
