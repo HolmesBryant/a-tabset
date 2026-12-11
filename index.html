@@ -134,7 +134,7 @@
 			</div>
 		</a-bindgroup>
 
-		<a-tabset id="demo-component" class="flex3">
+		<a-tabset id="demo-component" class="flex3" allow-cross-origin no-sanitize>
 			<strong slot="label">Tab One</strong>
 			<div slot="content">
 				<h3>Tab One</h3>
@@ -152,7 +152,7 @@
 			<strong slot="label">Remote Content</strong>
 			<div
 				slot="content"
-				data-tabsrc="/extra/remote.html">Loading...</div>
+				data-tabsrc="extra/remote.html">Loading...</div>
 		</a-tabset>
 	</section>
 
